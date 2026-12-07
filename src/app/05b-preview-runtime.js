@@ -313,7 +313,7 @@ function htmlViewerPreviewRuntime(config) {
   define(navigator, 'serviceWorker', { get: () => workerContainer });
 
   if (config.mode !== 'project') {
-    post(DIAGNOSTIC_CHANNEL, 'ready', { message: 'preview-runtime-ready' });
+    post(DIAGNOSTIC_CHANNEL, 'ready', { message: 'preview-runtime-ready', mode: config.mode });
     return;
   }
 
@@ -562,7 +562,7 @@ function htmlViewerPreviewRuntime(config) {
     } catch {}
   }
 
-  post(DIAGNOSTIC_CHANNEL, 'ready', { message: 'preview-runtime-ready' });
+  post(DIAGNOSTIC_CHANNEL, 'ready', { message: 'preview-runtime-ready', mode: config.mode });
 }
 
 // Storage that Simple previews created, kept under the editor's origin with a

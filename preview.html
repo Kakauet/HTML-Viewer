@@ -163,11 +163,17 @@ function createPreviewWorkerTransport({ scriptUrl, scope, readyTimeout, messageT
       const DOCUMENT_KEY = 'html-viewer:full-page-document';
       let SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock';
       const params = new URLSearchParams(location.search);
-      const lang = (params.get('lang') || navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en';
-      const text = {
+      const rawLang = (params.get('lang') || navigator.language || '').toLowerCase().split('-')[0];
+      const texts = {
+        en: { loading: 'Preparing the page…', expired: 'This view is no longer available. Open it again from the editor.' },
         es: { loading: 'Preparando la página…', expired: 'Esta vista ya no está disponible. Ábrela de nuevo desde el editor.' },
-        en: { loading: 'Preparing the page…', expired: 'This view is no longer available. Open it again from the editor.' }
-      }[lang];
+        pt: { loading: 'Preparando a página…', expired: 'Esta visualização não está mais disponível. Abra novamente pelo editor.' },
+        de: { loading: 'Seite wird vorbereitet…', expired: 'Diese Ansicht ist nicht mehr verfügbar. Öffne sie erneut im Editor.' },
+        fr: { loading: 'Préparation de la page…', expired: 'Cette vue n\'est plus disponible. Ouvrez-la à nouveau depuis l\'éditeur.' },
+        it: { loading: 'Preparazione della pagina…', expired: 'Questa vista non è più disponibile. Riaprila dall\'editor.' }
+      };
+      const lang = texts[rawLang] ? rawLang : 'en';
+      const text = texts[lang];
       document.documentElement.lang = lang;
 
       const editorWindow = window.opener;

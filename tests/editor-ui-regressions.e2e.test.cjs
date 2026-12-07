@@ -64,9 +64,14 @@ after(async () => {
   }
 });
 
+async function loadBasicExample(page) {
+  await page.click('.sidebar-examples-summary');
+  await page.click('#btn-sample');
+}
+
 test('text inputs keep native undo and editor zoom shortcuts work', async () => {
   const { page, errors } = await newPage();
-  await page.click('#btn-sample');
+  await loadBasicExample(page);
   const code = await page.evaluate(() => editor.getValue());
   await page.click('#editor-filename');
   await page.keyboard.press('End');
@@ -88,7 +93,7 @@ test('text inputs keep native undo and editor zoom shortcuts work', async () => 
 
 test('destructive actions offer an undo that restores the previous state', async () => {
   const { page, errors } = await newPage();
-  await page.click('#btn-sample');
+  await loadBasicExample(page);
   await page.click('#btn-clear');
   assert.equal(await page.evaluate(() => editor.getValue()), '');
   await page.locator('.toast-action').last().click();
@@ -170,7 +175,7 @@ test('explorer rows are keyboard navigable and asset paths are entry-relative', 
 
 test('line numbers keep their gutter after crossing the mobile breakpoint', async () => {
   const { page } = await newPage();
-  await page.click('#btn-sample');
+  await loadBasicExample(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForFunction(() => Math.abs(editor.getLayoutInfo().contentLeft - 44) <= 1);
   await page.setViewportSize({ width: 1280, height: 800 });

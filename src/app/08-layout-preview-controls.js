@@ -478,7 +478,7 @@ document.getElementById('btn-clear').addEventListener('click', () => {
 const fileInput = document.getElementById('file-input');
 const assetInput = document.getElementById('asset-input');
 document.getElementById('btn-import').addEventListener('click', () => {
-  fileInput.click();
+  openModal('modal-import');
 });
 
 fileInput.addEventListener('change', async (e) => {

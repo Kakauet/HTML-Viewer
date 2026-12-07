@@ -6,6 +6,7 @@
 // Run via:  node build-css.mjs   (or the unified `node build.mjs`)
 
 import { readFile, writeFile } from 'node:fs/promises';
+import { publicPages } from './public-files.mjs';
 
 const TARGETS = [
   { src: 'styles.css', out: 'styles.min.css' },
@@ -108,7 +109,8 @@ console.log(`CSS total saved: ${(total / 1024).toFixed(1)} KB.`);
 // The application shell intentionally inlines layout.css to avoid a second
 // render-blocking request. Keep that copy generated from the same source.
 const layoutCss = minifyCss(await readFile('layout.css', 'utf8'));
-for (const indexPath of ['index.html', 'es/index.html']) {
+const editorHtmlPages = publicPages.filter(page => page !== '404.html' && page !== 'preview.html');
+for (const indexPath of editorHtmlPages) {
 const indexHtml = await readFile(indexPath, 'utf8');
 const marker = '/* Minified layout.css inlined */';
 const markerIndex = indexHtml.indexOf(marker);

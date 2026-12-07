@@ -6,14 +6,14 @@ const EDITOR_RECOVERY_DB_NAME = 'html-viewer-editor-recovery';
 const EDITOR_RECOVERY_DB_VERSION = 1;
 const EDITOR_RECOVERY_KEY = 'latest';
 
-let editorRecoveryDbPromise = null;
-let editorRecoverySaveTimer = 0;
-let editorRecoveryWriteSerial = 0;
-let editorRecoveryPendingSnapshot = null;
-let editorRecoveryApplied = false;
-let editorRecoveryCancelled = false;
-let editorRecoveryUserActivity = false;
-let editorRecoveryDisabled = false;
+var editorRecoveryDbPromise = editorRecoveryDbPromise || null;
+var editorRecoverySaveTimer = editorRecoverySaveTimer || 0;
+var editorRecoveryWriteSerial = editorRecoveryWriteSerial || 0;
+var editorRecoveryPendingSnapshot = editorRecoveryPendingSnapshot || null;
+var editorRecoveryApplied = Boolean(editorRecoveryApplied);
+var editorRecoveryCancelled = Boolean(editorRecoveryCancelled);
+var editorRecoveryUserActivity = Boolean(editorRecoveryUserActivity);
+var editorRecoveryDisabled = Boolean(editorRecoveryDisabled);
 
 function openEditorRecoveryDb() {
   if (editorRecoveryDbPromise) return editorRecoveryDbPromise;
@@ -253,7 +253,7 @@ async function restoreEditorRecoverySnapshot(snapshot) {
       reason: 'recovery',
       targetPath: editorMode === 'split' ? (snapshot.projectPath || getEntryFile()?.name || '') : ''
     });
-    showToast(currentLocale === 'es' ? 'Se recuperó la última edición local.' : 'The latest local edit was recovered.', 'info');
+    showToast(t('toast_recovery_restored'), 'info');
     return true;
   } catch (error) {
     editorRecoveryApplied = false;
@@ -265,6 +265,11 @@ async function restoreEditorRecoverySnapshot(snapshot) {
 }
 
 async function loadEditorRecoverySnapshot() {
+  const searchParams = new URLSearchParams(window.location.search || '');
+  if ((window.location.hash || '').startsWith('#p=') || searchParams.has('github') || document.documentElement.dataset.preset) {
+    editorRecoveryCancelled = true;
+    return;
+  }
   if (editorRecoveryDisabled) return;
   try {
     const database = await openEditorRecoveryDb();

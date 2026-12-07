@@ -1,7 +1,7 @@
-import { cp, mkdir, readdir, lstat, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readdir, lstat, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { publicDirectories, publicFiles } from './public-files.mjs';
+import { publicDirectories, publicFiles, publicSocialImage } from './public-files.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const destination = path.resolve(root, 'dist');
@@ -15,6 +15,8 @@ const previous = await lstat(destination).catch(error => {
 if (previous?.isSymbolicLink()) throw new Error('Refusing to replace a linked dist directory');
 // Validate all inputs before removing a previous build.
 for (const entry of [...publicFiles, ...publicDirectories]) await lstat(path.join(root, entry));
+const socialImage = path.join(root, publicSocialImage.source);
+if (!(await lstat(socialImage)).isFile()) throw new Error('Public social image must be a regular file');
 await rm(destination, { recursive: true, force: true });
 await mkdir(destination);
 for (const entry of [...publicFiles, ...publicDirectories]) {
@@ -27,6 +29,31 @@ for (const entry of [...publicFiles, ...publicDirectories]) {
       return publicFiles.includes(entry) || (!path.basename(source).startsWith('.') && !/\.md$/i.test(source));
     }
   });
+}
+await copyFile(socialImage, path.join(destination, publicSocialImage.destination));
+// Optional static root extras (e.g. IndexNow <key>.txt verification file in public/).
+const publicDir = path.join(root, 'public');
+const publicDirInfo = await lstat(publicDir).catch(error => {
+  if (error.code !== 'ENOENT') throw error;
+});
+if (publicDirInfo) {
+  if (publicDirInfo.isSymbolicLink()) throw new Error('Linked public directory is not supported');
+  if (publicDirInfo.isDirectory()) {
+    for (const entry of await readdir(publicDir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.') || /\.md$/i.test(entry.name)) continue;
+      const source = path.join(publicDir, entry.name);
+      const info = await lstat(source);
+      if (info.isSymbolicLink()) throw new Error(`Linked public asset is not supported: ${source}`);
+      await cp(source, path.join(destination, entry.name), {
+        recursive: true,
+        filter: async nested => {
+          const nestedInfo = await lstat(nested);
+          if (nestedInfo.isSymbolicLink()) throw new Error(`Linked public asset is not supported: ${nested}`);
+          return !path.basename(nested).startsWith('.') && !/\.md$/i.test(nested);
+        }
+      });
+    }
+  }
 }
 // Preserve virtual project paths containing underscores when served by Pages.
 await writeFile(path.join(destination, '.nojekyll'), '');

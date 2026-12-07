@@ -16,7 +16,7 @@ process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 
 await import('./build-vendor.mjs');        // pinned local Monaco + browser-global JSZip
 await import('./build-app-bundle.mjs');   // src/app/* -> app.bundle.js
-await import('./build-site.mjs');          // shared editor -> static EN/ES HTML
+await import('./build-site.mjs');          // static EN/ES HTML, robots.txt and sitemap.xml
 await import('./build-lucide-subset.mjs'); // vendor/lucide.full.min.js -> lucide.min.js (subset)
 await import('./build-css.mjs');           // styles.css/layout.css -> *.min.css
 await import('./verify-runtime-assets.mjs'); // fail fast if local Monaco/fonts are incomplete

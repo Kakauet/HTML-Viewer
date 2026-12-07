@@ -23,9 +23,7 @@ async function ensureProjectPreviewServiceWorker() {
       messageTimeout: PROJECT_PREVIEW_MESSAGE_TIMEOUT_MS
     });
     projectPreviewTransport.cleanupLegacy();
-    showToast(currentLocale === 'es'
-      ? 'El navegador no permite separar la vista previa. Se usa el modo compatible: abre solo proyectos de confianza.'
-      : 'The browser blocked preview isolation. Compatibility mode is active: open only trusted projects.', 'info');
+    showToast(t('preview_isolation_fallback'), 'info');
     worker = await projectPreviewTransport.ensure();
   }
   return worker;

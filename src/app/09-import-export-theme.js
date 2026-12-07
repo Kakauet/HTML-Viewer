@@ -36,6 +36,10 @@ function openModal(modalId) {
     }
   }
 
+  if (modalId === 'modal-import') {
+    setImportModalTab('local');
+  }
+
   const [firstFocusable] = getModalFocusableElements(modal.querySelector('.modal-body') || modal);
   (firstFocusable || modal.querySelector('.modal-close-btn'))?.focus({ preventScroll: true });
 }
@@ -58,20 +62,20 @@ function closeModal(modalId) {
   }, 220);
 }
 
-function initModalCloseEvents() {
-  const modal = document.getElementById('modal-export');
+function bindModalDialog(modalId, closeBtnId) {
+  const modal = document.getElementById(modalId);
   if (!modal) return;
 
   modal.addEventListener('click', (e) => {
     if (e.target === modal) {
-      closeModal('modal-export');
+      closeModal(modalId);
     }
   });
 
-  const closeBtn = document.getElementById('modal-export-close');
+  const closeBtn = document.getElementById(closeBtnId);
   if (closeBtn) {
     closeBtn.addEventListener('click', () => {
-      closeModal('modal-export');
+      closeModal(modalId);
     });
   }
 
@@ -80,7 +84,7 @@ function initModalCloseEvents() {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      closeModal('modal-export');
+      closeModal(modalId);
       return;
     }
     if (event.key !== 'Tab') return;
@@ -96,6 +100,11 @@ function initModalCloseEvents() {
       first.focus();
     }
   });
+}
+
+function initModalCloseEvents() {
+  bindModalDialog('modal-export', 'modal-export-close');
+  bindModalDialog('modal-import', 'modal-import-close');
 }
 
 function startImportOperation() {
@@ -587,14 +596,14 @@ function getDropIntent(dataTransfer) {
   return 'files';
 }
 
-function showDragDropLoading(message = currentLocale === 'es' ? 'Procesando archivos...' : 'Processing files...') {
+function showDragDropLoading(message = t('drag_processing_title')) {
   const overlay = document.getElementById('drag-drop-overlay');
   const title = document.getElementById('drag-drop-title');
   const description = document.getElementById('drag-drop-description');
   if (!overlay || !title || !description) return;
 
   title.textContent = message;
-  description.textContent = currentLocale === 'es' ? 'Por favor, espera un momento mientras procesamos los archivos...' : 'Please wait a moment while we process the files...';
+  description.textContent = t('drag_processing_desc');
   
   overlay.classList.add('is-processing');
   
@@ -803,7 +812,7 @@ function initDragAndDrop() {
     if (isInternalAppDrag(event) || event.target.closest?.('#file-explorer')) return;
 
     const payload = snapshotDataTransfer(event.dataTransfer);
-    showDragDropLoading(currentLocale === 'es' ? 'Importando archivos...' : 'Importing files...');
+    showDragDropLoading(t('drag_importing_title'));
     try {
       const result = await importDroppedFilesGlobally(payload);
       finishExternalFileDrag({ keepExplorerOpen: result.project });
@@ -902,8 +911,84 @@ async function importFolderEntry(directoryEntry, operationToken = null) {
   }
 }
 
+function setImportModalTab(tabName) {
+  const tabs = document.querySelectorAll('#modal-import [data-import-tab]');
+  const localPanel = document.getElementById('panel-import-local');
+  const githubPanel = document.getElementById('panel-import-github');
+  const showGitHub = tabName === 'github';
+
+  tabs.forEach(tab => {
+    const active = tab.getAttribute('data-import-tab') === tabName;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+
+  if (localPanel) localPanel.hidden = showGitHub;
+  if (githubPanel) githubPanel.hidden = !showGitHub;
+  if (showGitHub) {
+    document.getElementById('github-import-input')?.focus({ preventScroll: true });
+  }
+}
+
 function initImportExportOptions() {
   initModalCloseEvents();
+
+  const langSelect = document.getElementById('lang-select');
+  if (langSelect) {
+    langSelect.addEventListener('change', () => {
+      if (langSelect.value) {
+        window.location.href = langSelect.value;
+      }
+    });
+  }
+
+  document.querySelectorAll('#modal-import [data-import-tab]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      setImportModalTab(tab.getAttribute('data-import-tab') || 'local');
+    });
+  });
+
+  const btnImportFileOpt = document.getElementById('btn-import-file-opt');
+  if (btnImportFileOpt) {
+    btnImportFileOpt.addEventListener('click', () => {
+      closeModal('modal-import');
+      document.getElementById('file-input')?.click();
+    });
+  }
+
+  const githubForm = document.getElementById('github-import-form');
+  const githubInput = document.getElementById('github-import-input');
+  const githubSubmitBtn = document.getElementById('btn-import-github-submit');
+  if (githubForm && githubInput) {
+    githubForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const rawValue = githubInput.value.trim();
+      if (!rawValue) {
+        githubInput.focus();
+        return;
+      }
+      const btnLabel = githubSubmitBtn?.querySelector('span');
+      if (githubSubmitBtn) githubSubmitBtn.disabled = true;
+      if (btnLabel) btnLabel.textContent = t('import_github_loading');
+      try {
+        const loaded = await loadProjectFromGitHub(rawValue);
+        if (loaded) {
+          githubInput.value = '';
+          closeModal('modal-import');
+        }
+      } finally {
+        if (githubSubmitBtn) githubSubmitBtn.disabled = false;
+        if (btnLabel) btnLabel.textContent = t('import_github_btn');
+      }
+    });
+  }
+
+  const btnShare = document.getElementById('btn-share');
+  if (btnShare) {
+    btnShare.addEventListener('click', () => {
+      void shareCurrentProject();
+    });
+  }
 
   // --- EXPORT MODAL BINDINGS ---
   const btnExportFolderOpt = document.getElementById('btn-export-folder-opt');
@@ -927,7 +1012,7 @@ function initImportExportOptions() {
       try {
         const code = await compileToUnifiedHTML();
         const blob = new Blob([code], { type: 'text/html;charset=utf-8' });
-        const suffix = currentLocale === 'es' ? '_unificado.html' : '_unified.html';
+        const suffix = t('unified_export_suffix');
         const fullName = `${getExportBaseName()}${suffix}`;
         downloadBlob(blob, fullName);
         showToast(t('toast_unified_html_exported', { name: fullName }));
@@ -967,5 +1052,671 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   if (previewIframe?.classList.contains('is-empty')) {
     lastPreviewCode = '';
     schedulePreviewUpdate({ force: true });
+  }
+});
+
+// --- Client-Side Share (#p=...) & Preset Loading ---
+const SHARE_URL_MAX_LENGTH = 24000;
+const SHARE_BINARY_FILE_MAX_BYTES = 4096;
+const SHARE_BINARY_TOTAL_MAX_BYTES = 8192;
+
+function uint8ToBase64Url(bytes) {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToUint8(encoded) {
+  const normalized = String(encoded || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padding = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+  const binary = atob(normalized + padding);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function compressTextDeflateRaw(text) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function decompressTextDeflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Response(stream).text();
+}
+
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall back to a temporary textarea when Clipboard API permission is unavailable.
+    }
+  }
+  try {
+    const helper = document.createElement('textarea');
+    helper.value = text;
+    helper.setAttribute('readonly', '');
+    helper.style.position = 'fixed';
+    helper.style.top = '-9999px';
+    helper.style.opacity = '0';
+    document.body.appendChild(helper);
+    helper.select();
+    const ok = document.execCommand('copy');
+    helper.remove();
+    return Boolean(ok);
+  } catch {
+    return false;
+  }
+}
+
+function serializeCurrentProjectForShare() {
+  if (editorMode === 'unified') {
+    const content = getCurrentEditorDocumentText();
+    if (!content.trim()) {
+      return { errorKey: 'toast_share_empty' };
+    }
+    return {
+      payload: {
+        m: 'u',
+        e: getExportBaseName(),
+        f: content
+      }
+    };
+  }
+
+  const binaryFiles = files.filter(file => !file.isFolder && file.isBinary);
+  let totalBinaryBytes = 0;
+  for (const file of binaryFiles) {
+    const fileSize = Number(file.size) || file.blob?.size || 0;
+    totalBinaryBytes += fileSize;
+    if (fileSize > SHARE_BINARY_FILE_MAX_BYTES || totalBinaryBytes > SHARE_BINARY_TOTAL_MAX_BYTES) {
+      return { errorKey: 'toast_share_binary_too_large' };
+    }
+  }
+
+  const textFiles = files.filter(file => !file.isFolder && !file.isBinary);
+  if (textFiles.length === 0) {
+    return { errorKey: 'toast_share_empty' };
+  }
+
+  const entries = textFiles.map(file => [file.name, getFileText(file)]);
+  const entryFile = getEntryFile();
+  return {
+    payload: {
+      m: 's',
+      e: entryFile ? entryFile.name : textFiles[0].name,
+      f: entries
+    }
+  };
+}
+
+async function shareCurrentProject() {
+  if (typeof CompressionStream !== 'function') {
+    showToast(t('toast_share_unsupported'), 'error');
+    return false;
+  }
+
+  const serialized = serializeCurrentProjectForShare();
+  if (serialized.errorKey) {
+    showToast(t(serialized.errorKey), 'error');
+    return false;
+  }
+
+  try {
+    const json = JSON.stringify(serialized.payload);
+    const compressed = await compressTextDeflateRaw(json);
+    const encoded = uint8ToBase64Url(compressed);
+    const shareUrl = new URL(window.location.href);
+    shareUrl.hash = `p=${encoded}`;
+
+    if (shareUrl.href.length > SHARE_URL_MAX_LENGTH) {
+      showToast(t('toast_share_too_large'), 'error');
+      return false;
+    }
+
+    const copied = await copyTextToClipboard(shareUrl.href);
+    if (!copied) {
+      showToast(t('toast_clipboard_error'), 'error');
+      return false;
+    }
+
+    showToast(t('toast_share_copied'));
+    return true;
+  } catch (error) {
+    console.warn('Share compression failed', error);
+    showToast(t('toast_share_too_large'), 'error');
+    return false;
+  }
+}
+
+function applyLoadedProjectState({
+  mode = 'unified',
+  entry = '',
+  filesList = [],
+  unifiedContent = '',
+  filenameStem = 'index'
+} = {}) {
+  const token = startImportOperation();
+  if (!beginProjectReplacement(token)) return false;
+
+  const wasRestoring = isRestoringHistory;
+  isRestoringHistory = true;
+  try {
+    if (mode === 'split') {
+      if (editorMode !== 'split') {
+        switchEditorMode('split', false, { render: false });
+      }
+      disposeAllFileModels();
+
+      files = filesList.map(normalizeFileRecord);
+      normalizeProjectFiles();
+      syncModelsForFiles();
+
+      const normalizedEntry = normalizeProjectPath(entry || '');
+      const requestedEntry = normalizedEntry
+        ? files.find(file => !file.isFolder && file.name.toLowerCase() === normalizedEntry.toLowerCase())
+        : null;
+      selectedEntryFileId = requestedEntry && isHtmlFile(requestedEntry) ? requestedEntry.id : '';
+      const entryFile = getEntryFile();
+      if (entryFile && isHtmlFile(entryFile)) {
+        selectedEntryFileId = entryFile.id;
+      }
+
+      collapseLargeProjectFolders(entryFile);
+      const targetFile = entryFile || files.find(file => !file.isFolder && isEditableFile(file)) || files.find(file => !file.isFolder);
+      if (targetFile) {
+        openFileIds = [targetFile.id];
+        openFile(targetFile.id, { autoCollapse: false });
+      } else {
+        openFileIds = [];
+        activeFileId = '';
+        if (monacoLoaded && editor) editor.setModel(null);
+        else if (fallbackTextarea) {
+          fallbackTextarea.value = '';
+          fallbackLastKnownValue = '';
+        }
+        renderActiveFileSummary();
+        renderFileExplorer();
+        updateEditorPlaceholder();
+      }
+
+      const committedEntry = getEntryFile();
+      lastPreviewCode = '';
+      updatePreview({
+        force: true,
+        full: true,
+        forceNavigation: true,
+        reason: 'preset-or-share',
+        targetPath: committedEntry?.name || ''
+      });
+    } else {
+      if (editorMode !== 'unified') {
+        switchEditorMode('unified', false, { render: false });
+      }
+      disposeAllFileModels();
+
+      const cleanStem = String(filenameStem || 'index').trim().replace(/\.html?$/i, '') || 'index';
+      const rootFolder = getProjectRootFolder();
+      const content = String(unifiedContent || '');
+      files = [
+        createTextFileRecord(`${rootFolder}${cleanStem}.html`, content, { id: '1' })
+      ];
+      openFileIds = ['1'];
+      activeFileId = '1';
+      selectedEntryFileId = '1';
+      cameFromSplitMode = false;
+
+      if (monacoLoaded && unifiedModel) {
+        unifiedModel.setValue(content);
+        editor.setModel(unifiedModel);
+        unifiedLastKnownContent = content;
+      } else if (fallbackTextarea) {
+        fallbackTextarea.value = content;
+        fallbackLastKnownValue = content;
+      }
+
+      if (filenameInput) {
+        filenameInput.value = cleanStem;
+        adjustFilenameWidth();
+      }
+      updateFileNameExtension();
+      updateEditorPlaceholder();
+      lastPreviewCode = '';
+      updatePreview({
+        force: true,
+        full: false,
+        forceNavigation: true,
+        reason: 'preset-or-share'
+      });
+    }
+  } finally {
+    isRestoringHistory = wasRestoring;
+  }
+
+  return true;
+}
+
+function applyPresetById(presetId) {
+  const preset = typeof getPresetDefinition === 'function' ? getPresetDefinition(presetId) : null;
+  if (!preset) return false;
+
+  window.cancelPendingRecovery?.();
+  if (preset.mode === 'split') {
+    const prefix = preset.projectName ? `${preset.projectName}/` : '';
+    const records = preset.files.map((item, idx) =>
+      createTextFileRecord(`${prefix}${item.path}`, item.content, { id: String(idx + 1) })
+    );
+    return applyLoadedProjectState({
+      mode: 'split',
+      entry: `${prefix}${preset.entry}`,
+      filesList: records
+    });
+  }
+
+  return applyLoadedProjectState({
+    mode: 'unified',
+    unifiedContent: preset.html || '',
+    filenameStem: preset.filename || 'index'
+  });
+}
+
+async function loadSharedProjectFromHash(hash = window.location.hash) {
+  if (typeof hash !== 'string' || !hash.startsWith('#p=')) return false;
+  window.cancelPendingRecovery?.();
+
+  if (typeof DecompressionStream !== 'function') {
+    showToast(t('toast_share_unsupported'), 'error');
+    if (!previewLifecycle.committedGeneration) {
+      updatePreview({ force: true, forceNavigation: true, reason: 'initial' });
+    }
+    return false;
+  }
+
+  const encoded = hash.slice(3).trim();
+  if (!encoded) {
+    showToast(t('toast_share_invalid'), 'error');
+    if (!previewLifecycle.committedGeneration) {
+      updatePreview({ force: true, forceNavigation: true, reason: 'initial' });
+    }
+    return false;
+  }
+
+  try {
+    const bytes = base64UrlToUint8(encoded);
+    const json = await decompressTextDeflateRaw(bytes);
+    const payload = JSON.parse(json);
+
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid shared payload');
+    }
+
+    if (payload.m === 'u' || payload.m === 'unified') {
+      return await applyLoadedProjectState({
+        mode: 'unified',
+        unifiedContent: typeof payload.f === 'string' ? payload.f : '',
+        filenameStem: typeof payload.e === 'string' ? payload.e : 'index'
+      });
+    }
+
+    if ((payload.m === 's' || payload.m === 'split') && Array.isArray(payload.f)) {
+      const records = [];
+      let idx = 1;
+      for (const item of payload.f) {
+        if (!Array.isArray(item) || typeof item[0] !== 'string') continue;
+        const cleanPath = normalizeProjectPath(item[0], { folder: item[1] === null });
+        if (!cleanPath) continue;
+        if (item[1] === null) {
+          records.push(createFolderRecord(cleanPath, { id: String(idx++) }));
+        } else {
+          records.push(createTextFileRecord(cleanPath, String(item[1] ?? ''), { id: String(idx++) }));
+        }
+      }
+      if (records.length === 0) {
+        throw new Error('Empty shared project');
+      }
+      return await applyLoadedProjectState({
+        mode: 'split',
+        entry: typeof payload.e === 'string' ? payload.e : '',
+        filesList: records
+      });
+    }
+
+    throw new Error('Unsupported shared project mode');
+  } catch (error) {
+    console.warn('Failed to load shared project from hash', error);
+    showToast(t('toast_share_invalid'), 'error');
+    if (!previewLifecycle.committedGeneration) {
+      updatePreview({ force: true, forceNavigation: true, reason: 'initial' });
+    }
+    return false;
+  }
+}
+
+// --- Public GitHub Repository Loader (?github=...) ---
+const GITHUB_MAX_FILES = 60;
+const GITHUB_MAX_TOTAL_BYTES = 5 * 1024 * 1024;
+const GITHUB_CONCURRENT_DOWNLOADS = 6;
+const GITHUB_OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+const GITHUB_REPO_RE = /^[A-Za-z0-9._-]+$/;
+const GITHUB_IGNORED_DIRS = new Set(['.git', 'node_modules', '__macosx']);
+const GITHUB_IGNORED_LOCKFILES = new Set([
+  'package-lock.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'bun.lockb',
+  'bun.lock',
+  'composer.lock',
+  'gemfile.lock',
+  'cargo.lock',
+  'poetry.lock',
+  'pipfile.lock',
+  'npm-shrinkwrap.json'
+]);
+
+function parseGitHubRepoSpec(rawInput) {
+  let trimmed = String(rawInput || '').trim();
+  if (!trimmed) return null;
+
+  let pathString = trimmed;
+  if (/^(?:https?:\/\/|www\.github\.com\/|github\.com\/)/i.test(trimmed)) {
+    const normalizedUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(normalizedUrl);
+    } catch {
+      return null;
+    }
+    const host = parsedUrl.hostname.toLowerCase();
+    if (host !== 'github.com' && host !== 'www.github.com') return null;
+    pathString = parsedUrl.pathname;
+  } else if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+    return null;
+  }
+
+  const rawSegments = pathString.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+  if (rawSegments.length < 2) return null;
+
+  let owner;
+  let repo;
+  let rest;
+  try {
+    owner = decodeURIComponent(rawSegments[0]);
+    repo = decodeURIComponent(rawSegments[1]).replace(/\.git$/i, '');
+    rest = rawSegments.slice(2).map(seg => decodeURIComponent(seg));
+  } catch {
+    return null;
+  }
+
+  if (!GITHUB_OWNER_RE.test(owner)) return null;
+  if (!GITHUB_REPO_RE.test(repo) || repo === '.' || repo === '..') return null;
+
+  let branch = '';
+  let subdir = '';
+  if (rest.length > 0) {
+    if (rest[0] === 'tree') {
+      if (rest.length >= 2) {
+        branch = rest[1];
+        subdir = rest.slice(2).join('/');
+      }
+    } else if (rest[0] === 'blob') {
+      if (rest.length >= 2) {
+        branch = rest[1];
+        const fileSegments = rest.slice(2);
+        if (fileSegments.length > 1) {
+          subdir = fileSegments.slice(0, -1).join('/');
+        }
+      }
+    } else {
+      branch = rest[0];
+      subdir = rest.slice(1).join('/');
+    }
+  }
+
+  const subdirParts = subdir ? subdir.split('/').filter(Boolean) : [];
+  if (subdirParts.some(seg => seg === '.' || seg === '..' || /[\\?#]/.test(seg))) return null;
+  if (branch && (branch === '.' || branch === '..' || /[\\?#]/.test(branch))) return null;
+
+  return {
+    owner,
+    repo,
+    branch,
+    subdir: subdirParts.join('/')
+  };
+}
+
+function isIgnorableGitHubPath(repoPath) {
+  const normalized = String(repoPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!normalized || isIgnorableImportedPath(normalized)) return true;
+  const parts = normalized.split('/').filter(Boolean);
+  if (parts.some(seg => GITHUB_IGNORED_DIRS.has(seg.toLowerCase()))) return true;
+  const basename = (parts[parts.length - 1] || '').toLowerCase();
+  if (GITHUB_IGNORED_LOCKFILES.has(basename)) return true;
+  return false;
+}
+
+function scoreGitHubCandidatePriority(relativePath) {
+  const normalized = String(relativePath || '').toLowerCase();
+  const parts = normalized.split('/').filter(Boolean);
+  const basename = parts[parts.length - 1] || '';
+  const depth = Math.max(0, parts.length - 1);
+  let score = -depth * 20;
+  if (basename === 'index.html' || basename === 'index.htm') score += 200;
+  else if (basename.endsWith('.html') || basename.endsWith('.htm')) score += 120;
+  else if (/\.(css|js|mjs|cjs|json|svg)$/.test(basename)) score += 60;
+  return score;
+}
+
+function selectGitHubTreeEntries(treeEntries, subdir) {
+  const subdirPrefix = subdir ? `${subdir.replace(/^\/+|\/+$/g, '')}/` : '';
+  const candidates = [];
+
+  for (const entry of treeEntries || []) {
+    if (!entry || entry.type !== 'blob' || typeof entry.path !== 'string') continue;
+    if (subdirPrefix && !entry.path.startsWith(subdirPrefix)) continue;
+    const relativePath = subdirPrefix ? entry.path.slice(subdirPrefix.length) : entry.path;
+    if (!relativePath || isIgnorableGitHubPath(entry.path) || isIgnorableGitHubPath(relativePath)) continue;
+    if (typeof entry.size === 'number' && entry.size > GITHUB_MAX_TOTAL_BYTES) continue;
+    candidates.push({
+      repoPath: entry.path,
+      relativePath,
+      size: typeof entry.size === 'number' ? entry.size : 0
+    });
+  }
+
+  if (candidates.length === 0) return { selected: [], wasLimited: false };
+
+  const ordered = candidates.length > GITHUB_MAX_FILES
+    ? [...candidates].sort((a, b) => scoreGitHubCandidatePriority(b.relativePath) - scoreGitHubCandidatePriority(a.relativePath))
+    : candidates;
+
+  const selected = [];
+  let knownBytes = 0;
+  let wasLimited = candidates.length > GITHUB_MAX_FILES;
+
+  for (const item of ordered) {
+    if (selected.length >= GITHUB_MAX_FILES) {
+      wasLimited = true;
+      break;
+    }
+    if (item.size > 0 && knownBytes + item.size > GITHUB_MAX_TOTAL_BYTES && selected.length > 0) {
+      wasLimited = true;
+      continue;
+    }
+    knownBytes += item.size;
+    selected.push(item);
+  }
+
+  return { selected, wasLimited };
+}
+
+async function classifyGitHubApiFailure(response) {
+  if (response.status === 429) return 'rate-limit';
+  if (response.status === 403) {
+    if (response.headers.get('x-ratelimit-remaining') === '0') return 'rate-limit';
+    try {
+      const data = await response.clone().json();
+      if (/rate limit/i.test(data?.message || '')) return 'rate-limit';
+    } catch {}
+    return 'not-found';
+  }
+  if (response.status === 404 || response.status === 401) return 'not-found';
+  return 'api-error';
+}
+
+function encodeRepoPathSegments(repoPath) {
+  return String(repoPath || '').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+}
+
+async function loadProjectFromGitHub(rawSpec) {
+  const spec = parseGitHubRepoSpec(rawSpec);
+  if (!spec) {
+    showToast(t('toast_github_invalid'), 'error');
+    if (!previewLifecycle.committedGeneration) {
+      updatePreview({ force: true, forceNavigation: true, reason: 'initial' });
+    }
+    return false;
+  }
+
+  const token = startImportOperation();
+  window.cancelPendingRecovery?.();
+
+  try {
+    let branch = spec.branch;
+    const headers = { Accept: 'application/vnd.github+json' };
+
+    if (!branch) {
+      const repoUrl = `https://api.github.com/repos/${encodeURIComponent(spec.owner)}/${encodeURIComponent(spec.repo)}`;
+      const repoRes = await fetch(repoUrl, { headers });
+      if (token !== importGeneration) return false;
+      if (!repoRes.ok) {
+        const reason = await classifyGitHubApiFailure(repoRes);
+        throw Object.assign(new Error(reason), { githubReason: reason });
+      }
+      const repoData = await repoRes.json();
+      if (token !== importGeneration) return false;
+      branch = repoData?.default_branch || 'main';
+    }
+
+    const treeUrl = `https://api.github.com/repos/${encodeURIComponent(spec.owner)}/${encodeURIComponent(spec.repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`;
+    const treeRes = await fetch(treeUrl, { headers });
+    if (token !== importGeneration) return false;
+    if (!treeRes.ok) {
+      const reason = await classifyGitHubApiFailure(treeRes);
+      throw Object.assign(new Error(reason), { githubReason: reason });
+    }
+    const treeData = await treeRes.json();
+    if (token !== importGeneration) return false;
+
+    const { selected, wasLimited: selectionLimited } = selectGitHubTreeEntries(treeData?.tree, spec.subdir);
+    if (selected.length === 0) {
+      throw Object.assign(new Error('empty'), { githubReason: 'empty' });
+    }
+
+    let wasLimited = Boolean(treeData?.truncated) || selectionLimited;
+    let totalBytes = 0;
+    const downloaded = new Array(selected.length);
+    let cursor = 0;
+
+    async function downloadWorker() {
+      while (cursor < selected.length) {
+        if (token !== importGeneration) return;
+        const index = cursor++;
+        const item = selected[index];
+        const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(spec.owner)}/${encodeURIComponent(spec.repo)}/${encodeURIComponent(branch)}/${encodeRepoPathSegments(item.repoPath)}`;
+        const fileRes = await fetch(rawUrl);
+        if (token !== importGeneration) return;
+        if (!fileRes.ok) {
+          if (fileRes.status === 429) {
+            throw Object.assign(new Error('rate-limit'), { githubReason: 'rate-limit' });
+          }
+          continue;
+        }
+        const buffer = await fileRes.arrayBuffer();
+        if (token !== importGeneration) return;
+        if (totalBytes + buffer.byteLength > GITHUB_MAX_TOTAL_BYTES && totalBytes > 0) {
+          wasLimited = true;
+          continue;
+        }
+        totalBytes += buffer.byteLength;
+
+        const fileId = createFileId('file');
+        const order = nextFileOrder + index;
+        if (isTextFilename(item.relativePath)) {
+          const text = decodeTextFileBytes(new Uint8Array(buffer), item.relativePath);
+          downloaded[index] = createTextFileRecord(item.relativePath, text, { id: fileId, order });
+        } else {
+          const mimeType = getMimeTypeForFilename(item.relativePath);
+          downloaded[index] = createBinaryFileRecord(
+            item.relativePath,
+            new Blob([buffer], { type: mimeType }),
+            { id: fileId, order, mimeType, size: buffer.byteLength }
+          );
+        }
+      }
+    }
+
+    const workers = Array.from(
+      { length: Math.min(GITHUB_CONCURRENT_DOWNLOADS, selected.length) },
+      () => downloadWorker()
+    );
+    await Promise.all(workers);
+    if (token !== importGeneration) return false;
+
+    const records = downloaded.filter(Boolean);
+    if (records.length === 0) {
+      throw Object.assign(new Error('empty'), { githubReason: 'empty' });
+    }
+
+    const projectName = (spec.subdir ? spec.subdir.split('/').filter(Boolean).pop() : '') || spec.repo;
+    const toastMessage = t(wasLimited ? 'toast_github_loaded_limited' : 'toast_github_loaded', { count: records.length });
+    return Boolean(loadProjectFiles(records, toastMessage, projectName, { importToken: token }));
+  } catch (error) {
+    if (token !== importGeneration) return false;
+    const reason = error?.githubReason || 'api-error';
+    const toastMap = {
+      'rate-limit': 'toast_github_rate_limit',
+      'not-found': 'toast_github_not_found',
+      'empty': 'toast_github_empty',
+      'invalid': 'toast_github_invalid'
+    };
+    showToast(t(toastMap[reason] || 'toast_github_error'), 'error');
+    if (!previewLifecycle.committedGeneration) {
+      updatePreview({ force: true, forceNavigation: true, reason: 'initial' });
+    }
+    return false;
+  }
+}
+
+function initProjectFromEnvironment() {
+  const hash = window.location.hash || '';
+  if (hash.startsWith('#p=')) {
+    window.cancelPendingRecovery?.();
+    void loadSharedProjectFromHash(hash);
+    return true;
+  }
+  const githubParam = new URLSearchParams(window.location.search || '').get('github');
+  if (githubParam && githubParam.trim()) {
+    window.cancelPendingRecovery?.();
+    void loadProjectFromGitHub(githubParam.trim());
+    return true;
+  }
+  const presetId = document.documentElement.dataset.preset || '';
+  if (presetId) {
+    window.cancelPendingRecovery?.();
+    return Boolean(applyPresetById(presetId));
+  }
+  return false;
+}
+
+window.addEventListener('hashchange', () => {
+  if (window.location.hash.startsWith('#p=')) {
+    void loadSharedProjectFromHash(window.location.hash);
   }
 });

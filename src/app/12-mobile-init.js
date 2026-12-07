@@ -255,6 +255,11 @@ function initState() {
   // Initialize automatic drag & drop import
   initDragAndDrop();
 
+  // Apply URL-shared project (#p=...) or dedicated tool preset (data-preset)
+  if (!initProjectFromEnvironment()) {
+    updatePreview({ force: true, forceNavigation: true, reason: 'initial' });
+  }
+
   if (window.lucide?.createIcons) {
     window.lucide.createIcons();
   }

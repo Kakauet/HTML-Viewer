@@ -4,3 +4,56 @@
 
 [build.environment]
   NODE_VERSION = "24"
+
+[[redirects]]
+  from = "http://instantviewer.online/*"
+  to = "https://instantviewer.online/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.instantviewer.online/*"
+  to = "https://instantviewer.online/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/guides/multi-file-html-editor"
+  to = "/multi-file-html-editor/"
+  status = 301
+
+[[redirects]]
+  from = "/guides/multi-file-html-editor/*"
+  to = "/multi-file-html-editor/"
+  status = 301
+
+[[redirects]]
+  from = "/es/guias/proyectos-html-css-javascript"
+  to = "/es/editor-html-css-js/"
+  status = 301
+
+[[redirects]]
+  from = "/es/guias/proyectos-html-css-javascript/*"
+  to = "/es/editor-html-css-js/"
+  status = 301
+
+[[redirects]]
+  from = "/guides/*"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/es/guias/*"
+  to = "/es/"
+  status = 301
+
+# Netlify also matches /about/.
+[[redirects]]
+  from = "/about"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/legal/*"
+  to = "/"
+  status = 301

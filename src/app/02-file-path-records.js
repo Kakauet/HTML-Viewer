@@ -308,9 +308,9 @@ function getFileBlob(file, contentOverride = null) {
 }
 
 // Virtual file system state
-const defaultFolder = currentLocale === 'es' ? 'proyecto' : 'project';
-const defaultCssComment = currentLocale === 'es' ? '/* Hoja de estilo del proyecto */' : '/* Project stylesheet */';
-const defaultJsComment = currentLocale === 'es' ? '// Código JavaScript del proyecto\nconsole.log("¡Proyecto cargado!");' : '// Project JavaScript code\nconsole.log("Project loaded!");';
+const defaultFolder = t('default_folder_name');
+const defaultCssComment = t('default_css_comment');
+const defaultJsComment = t('default_js_comment');
 
 let files = [
   createTextFileRecord(`${defaultFolder}/index.html`, DEFAULT_SAMPLE_CODE, { id: '1' }),

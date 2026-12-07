@@ -172,11 +172,61 @@ function isExpectedPreviewLoad(expectation, currentUrl, currentToken) {
   );
 }
 
+function scheduleStaleSrcdocRecovery() {
+  const targetGeneration = previewLifecycle.committedGeneration;
+  if (
+    previewLifecycle.mode !== 'srcdoc' ||
+    !targetGeneration ||
+    !previewLifecycle.loadedRuntimeToken ||
+    previewLifecycle.loadedRuntimeToken === String(targetGeneration) ||
+    previewLifecycle.staleRecoveryPending
+  ) return false;
+
+  previewLifecycle.staleRecoveryPending = true;
+  setTimeout(() => {
+    previewLifecycle.staleRecoveryPending = false;
+    if (
+      previewLifecycle.mode === 'srcdoc' &&
+      previewLifecycle.committedGeneration === targetGeneration &&
+      previewLifecycle.loadedRuntimeToken !== String(targetGeneration)
+    ) {
+      schedulePreviewUpdate({
+        force: true,
+        forceNavigation: true,
+        reason: 'srcdoc-sync'
+      });
+    }
+  }, 0);
+  return true;
+}
+
+function handlePreviewDiagnosticReadyMessage(event) {
+  const item = event.data;
+  if (
+    !item ||
+    item.channel !== 'html-viewer-preview-diagnostic' ||
+    item.type !== 'ready' ||
+    item.mode !== 'document' ||
+    !previewIframe ||
+    event.source !== previewIframe.contentWindow
+  ) return;
+  const loadedToken = String(item.renderToken || '');
+  if (!loadedToken) return;
+  previewLifecycle.loadedRuntimeToken = loadedToken;
+  if (previewLifecycle.phase === 'idle') {
+    scheduleStaleSrcdocRecovery();
+  }
+}
+
 function handlePreviewFrameLoad() {
   clearTimeout(renderingTimeoutId);
   const currentUrl = getPreviewIframeUrl();
   const currentToken = getPreviewDocumentRenderToken();
   const expectation = previewLifecycle.expectedNavigation;
+
+  if (scheduleStaleSrcdocRecovery()) {
+    return;
+  }
 
   // A superseded navigation can still emit load after a newer src/srcdoc has
   // already been assigned. It must not confirm navigation state or focus.
@@ -255,21 +305,15 @@ function initPreviewLifecycle() {
   if (!previewIframe || previewLifecycle.initialized) return;
   previewLifecycle.initialized = true;
   window.addEventListener('message', handlePreviewControlMessage);
+  window.addEventListener('message', handlePreviewDiagnosticReadyMessage);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && previewLifecycle.mode === 'srcdoc' && editor) {
+      updatePreview({ force: true, forceNavigation: true, reason: 'pageshow' });
+    }
+  });
   previewIframe.addEventListener('load', handlePreviewFrameLoad);
   prunePreviewStorageNamespaces();
   setPreviewFrameIsolation(false);
-
-  const initialToken = 'initial';
-  const initialPreviewCode = applyNonDraggableImageGuard(
-    createEmptyProjectPreviewCode(''),
-    { renderToken: initialToken }
-  );
-  previewLifecycle.expectedNavigation = { mode: 'srcdoc', token: initialToken, generation: 0, reason: 'initial' };
-  previewLifecycle.activeDiagnosticToken = initialToken;
-  previewLifecycle.phase = 'navigating';
-  previewIframe.classList.add('is-empty');
-  previewIframe.removeAttribute('src');
-  previewIframe.srcdoc = initialPreviewCode;
 }
 
 function navigatePreviewFromUserAction(urlValue, { reason = 'navigation' } = {}) {
@@ -539,6 +583,9 @@ function cancelScheduledPreviewWork() {
 
 function invalidatePreviewLifecycle(reason = 'invalidate', { preserveLocation = false } = {}) {
   previewLifecycle.generation += 1;
+  previewLifecycle.committedGeneration = 0;
+  previewLifecycle.loadedRuntimeToken = '';
+  previewLifecycle.staleRecoveryPending = false;
   cancelScheduledPreviewWork();
   previewLifecycle.scheduledRequest = null;
   previewLifecycle.expectedNavigation = null;
@@ -606,7 +653,12 @@ function renderSrcdocPreviewNow(rawCode, request) {
   });
   updateEditorPlaceholder();
 
-  if (!request.forceNavigation && previewLifecycle.mode === 'srcdoc' && renderSignature === lastPreviewCode) {
+  const isSameLoadedSrcdoc =
+    previewLifecycle.mode === 'srcdoc' &&
+    renderSignature === lastPreviewCode &&
+    previewIframe.classList.contains('is-empty') === isEmpty &&
+    (!previewLifecycle.loadedRuntimeToken || previewLifecycle.loadedRuntimeToken === String(previewLifecycle.committedGeneration));
+  if (!request.forceNavigation && isSameLoadedSrcdoc) {
     clearTimeout(renderingTimeoutId);
     previewLifecycle.phase = 'idle';
     setPreviewStatus(PREVIEW_IDLE_LABEL, 'idle');
@@ -619,6 +671,8 @@ function renderSrcdocPreviewNow(rawCode, request) {
   previewLifecycle.mode = 'srcdoc';
   previewLifecycle.committedGeneration = request.id;
   previewLifecycle.activeDiagnosticToken = String(request.id);
+  previewLifecycle.loadedRuntimeToken = '';
+  previewLifecycle.staleRecoveryPending = false;
   previewLifecycle.phase = 'navigating';
 
   clearTimeout(renderingTimeoutId);
@@ -664,9 +718,7 @@ function getProjectPreviewRenderTarget(request, entryFile) {
   projectPreviewNotifiedMissingPath = desiredPath;
   if (shouldNotify) {
     showToast(
-      currentLocale === 'es'
-        ? `La página ${getCompactPreviewPath(desiredPath)} ya no existe. Se volvió a la entrada.`
-        : `${getCompactPreviewPath(desiredPath)} no longer exists. Returned to the entry page.`,
+      t('preview_missing_returned', { path: getCompactPreviewPath(desiredPath) }),
       'info'
     );
   }
@@ -712,7 +764,7 @@ function navigatePreviewFrameToUrl(url, { push = false } = {}) {
 async function renderProjectPreviewNow(request) {
   if (!editor || !previewIframe || !request || !isCurrentPreviewRequest(request)) return;
   previewLifecycle.phase = 'syncing';
-  setPreviewStatus(currentLocale === 'es' ? 'Preparando' : 'Preparing', 'syncing');
+  setPreviewStatus(t('preview_preparing'), 'syncing');
 
   const entryFile = getEntryFile();
   if (!entryFile) {
@@ -808,7 +860,7 @@ function renderPreviewNow(request = null) {
   void renderProjectPreviewNow(activeRequest).catch(error => {
     if (!isCurrentPreviewRequest(activeRequest)) return;
     previewLifecycle.phase = 'error';
-    setPreviewStatus(currentLocale === 'es' ? 'Error de vista previa' : 'Preview error', 'error');
+    setPreviewStatus(t('preview_error'), 'error');
     console.error('Error renderizando la vista previa', error);
   });
 }
@@ -1039,7 +1091,7 @@ function initMonacoTouchScroll() {
 }
 
 // Fallback editor implementation if CDN fails or runs offline
-function initFallbackEditor(showToastFlag = false) {
+function initFallbackEditor(showToastFlag = false, { render = true } = {}) {
   if (monacoLoaded) return;
   fallbackTextarea.style.display = 'block';
   fallbackTextarea.value = INITIAL_EDITOR_CODE;
@@ -1110,7 +1162,7 @@ function initFallbackEditor(showToastFlag = false) {
   };
 
   updateEditorPlaceholder();
-  updatePreview();
+  if (render) updatePreview();
   if (window.innerWidth > COMPACT_LAYOUT_MAX_WIDTH) {
     fallbackTextarea.focus();
   }
@@ -1120,7 +1172,7 @@ function initFallbackEditor(showToastFlag = false) {
 }
 
 // Initialize the fallback editor immediately to show content and allow editing without blocking
-initFallbackEditor(false);
+initFallbackEditor(false, { render: false });
 
 let monacoLoadPromise = null;
 let monacoLoadFailureToastShown = false;

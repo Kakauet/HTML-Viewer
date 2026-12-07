@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <script>(()=>{try{const f=window.frameElement;if(!f){if(parent!==window){window.stop();parent.postMessage({channel:'html-viewer-preview-control',type:'navigate',recover:true,target:location.href},'*')}return;}const root=f.hasAttribute('data-html-viewer-preview');const project=root?null:window.parent.__htmlViewerPreview;if(!root&&!project)return;window.stop();if(root){const own=window.parent.location.pathname.replace(/\/$/,''),back=location.pathname.replace(/\/$/,'')===own;window.parent.postMessage({channel:'html-viewer-preview-control',type:'navigate',recover:true,target:back?'/':location.href},location.origin)}if(project)location.replace(new URL(location.pathname.replace(/^\/+/,'')+location.search+location.hash,project.siteBase).href)}catch{}})();</script>
-  <meta name="viewport" content="width=device-width, initial-scale=1"><title>HTML Viewer</title><meta name="description" content="HTML, CSS and JavaScript editor with live preview and project import."><meta name="theme-color" content="#8842FD"><link rel="icon" href="./favicon.ico"><link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><title>HTML Viewer Online – Live Preview &amp; Multi-File HTML, CSS, JS Editor | InstantViewer</title><meta name="description" content="Free online HTML viewer and multi-file code editor with live preview. Open local HTML files, folders or ZIP projects with CSS, JS and images right in your browser."><meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"><link rel="canonical" href="https://instantviewer.online/"><link rel="alternate" hreflang="en" href="https://instantviewer.online/"><link rel="alternate" hreflang="es" href="https://instantviewer.online/es/"><link rel="alternate" hreflang="pt" href="https://instantviewer.online/pt/"><link rel="alternate" hreflang="de" href="https://instantviewer.online/de/"><link rel="alternate" hreflang="fr" href="https://instantviewer.online/fr/"><link rel="alternate" hreflang="it" href="https://instantviewer.online/it/"><link rel="alternate" hreflang="x-default" href="https://instantviewer.online/"><meta property="og:type" content="website"><meta property="og:site_name" content="InstantViewer"><meta property="og:title" content="HTML Viewer Online – Live Preview &amp; Multi-File HTML, CSS, JS Editor | InstantViewer"><meta property="og:description" content="Free online HTML viewer and multi-file code editor with live preview. Open local HTML files, folders or ZIP projects with CSS, JS and images right in your browser."><meta property="og:url" content="https://instantviewer.online/"><meta property="og:image" content="https://instantviewer.online/assets/social-preview.png"><meta property="og:locale" content="en_US"><meta property="og:locale:alternate" content="es_ES"><meta property="og:locale:alternate" content="pt_BR"><meta property="og:locale:alternate" content="de_DE"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="it_IT"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="HTML Viewer Online – Live Preview &amp; Multi-File HTML, CSS, JS Editor | InstantViewer"><meta name="twitter:description" content="Free online HTML viewer and multi-file code editor with live preview. Open local HTML files, folders or ZIP projects with CSS, JS and images right in your browser."><meta name="twitter:image" content="https://instantviewer.online/assets/social-preview.png"><meta name="theme-color" content="#8842FD"><link rel="icon" href="./favicon.ico"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","@id":"https://instantviewer.online/#webapp","name":"InstantViewer","url":"https://instantviewer.online/","description":"Free online HTML viewer and multi-file code editor with live preview. Open local HTML files, folders or ZIP projects with CSS, JS and images right in your browser.","applicationCategory":"DeveloperApplication","operatingSystem":"All","isAccessibleForFree":true,"inLanguage":"en","featureList":["Live preview","Multi-file HTML, CSS and JavaScript projects","ZIP project import and export","Responsive desktop, tablet and mobile previews","Private, local processing in the browser"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}]}</script>
   <meta name="html-viewer-preview-origin" content="">
   <script>
     (() => {
@@ -73,6 +73,9 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body, html { height: 100vh; overflow: hidden; background: var(--bg-color); color: var(--text-primary); font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     .app-container { display: flex; width: 100vw; height: 100vh; position: relative; }
+    html:has(body.has-tool-info) { height: auto; overflow-x: hidden; overflow-y: auto; }
+    body.has-tool-info { display: block; height: auto; min-height: 100dvh; overflow-x: hidden; overflow-y: visible; }
+    body.has-tool-info .app-container { width: 100%; height: 100dvh; overflow: hidden; }
     .sidebar { width: 260px; background: var(--sidebar-bg); border-right: 1px solid var(--panel-border); display: flex; flex-direction: column; flex-shrink: 0; }
     .panel { display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 12px; overflow: hidden; }
     .panel-header { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px; background: var(--panel-header-bg); border-bottom: 1px solid var(--panel-border); }
@@ -88,11 +91,11 @@
     /* Minified layout.css inlined */
     :root{--workspace-edge: 16px;--workspace-panel-gap: 8px;--workspace-resizer-width: 16px;--editor-panel-min: 420px;--preview-panel-min: 420px;}.workspace-shell{--split-percent: var(--saved-split-percent, 55%);display: flex;align-items: stretch;min-width: 0;}.workspace-shell>.panel{margin-top: var(--workspace-edge);margin-bottom: var(--workspace-edge);}.workspace-shell>.panel--editor{flex: 0 1 var(--split-percent);min-width: var(--editor-panel-min);margin-left: var(--workspace-edge);margin-right: var(--workspace-panel-gap);}.workspace-shell>.workspace-resizer{flex: 0 0 var(--workspace-resizer-width);width: var(--workspace-resizer-width);margin: var(--workspace-edge) calc(var(--workspace-panel-gap) * -1);}.workspace-shell>.panel--preview{flex: 1 1 0;min-width: var(--preview-panel-min);margin-left: var(--workspace-panel-gap);margin-right: var(--workspace-edge);}.panel-header--preview{gap: 6px;min-width: 0;}.panel-title--icon{flex: 0 0 16px;min-width: 16px;justify-content: flex-start;}.preview-header-actions{display: flex;align-items: center;gap: 8px;margin-left: auto;flex: 0 1 auto;min-width: 0;}.device-controls{flex: 0 1 auto;min-width: 0;}.device-controls .control-btn{min-width: 28px;white-space: nowrap;justify-content: center;}@container (max-width: 440px){.panel-header--preview{padding-inline: 10px;}.device-controls .control-btn span{max-width: 0;opacity: 0;}.device-controls .control-btn{padding-inline: 7px;gap: 0;}}@media (max-width: 1152px){.workspace-shell>.panel{margin: 0;}.workspace-shell>.panel--editor,.workspace-shell>.panel--preview{min-width: 0;}}
   </style>
-  <link rel="stylesheet" href="./styles.min.css?v=b5f1c966fdf2">
+  <link rel="stylesheet" href="./styles.min.css?v=49274719d9f4">
   <!-- Lucide Icons (local copy avoids intermittent CDN startup failures) -->
-  <script defer src="./lucide.min.js?v=f87e9a326d5d"></script>
+  <script defer src="./lucide.min.js?v=8c04e0243520"></script>
   <!-- JSZip is loaded on demand by the import/export module. -->
-  <script defer src="./app.bundle.js?v=3276dcf0e928"></script>
+  <script defer src="./app.bundle.js?v=f4e75b476505"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace-container">Skip to editor</a>
@@ -148,9 +151,25 @@
           </button>
 
           <div class="menu-category" data-i18n="cat_actions">Actions</div>
-          <button id="btn-sample" class="nav-button">
-            <i data-lucide="sparkles"></i>
-            <span data-i18n="sidebar_sample">Load Example</span>
+          <details class="sidebar-examples-menu">
+            <summary class="nav-button sidebar-examples-summary">
+              <i data-lucide="sparkles"></i>
+              <span data-i18n="sidebar_examples">Examples</span>
+              <i data-lucide="chevron-right" class="sidebar-examples-chevron" aria-hidden="true"></i>
+            </summary>
+            <div class="sidebar-examples-list">
+              <button id="btn-sample" class="sidebar-example-item sidebar-example-btn" type="button">
+                <span data-i18n="sidebar_sample">Basic example</span>
+              </button>
+              <a class="sidebar-example-item" href="./multi-file-html-editor/">Multi-file project</a>
+              <a class="sidebar-example-item" href="./html-zip-viewer/">ZIP project</a>
+              <a class="sidebar-example-item" href="./html-email-preview/">HTML email</a>
+              <a class="sidebar-example-item" href="./preview-ai-html/">AI HTML</a>
+            </div>
+          </details>
+          <button id="btn-share" class="nav-button">
+            <i data-lucide="share-2"></i>
+            <span data-i18n="sidebar_share">Share</span>
           </button>
           <button id="btn-clear" class="nav-button">
             <i data-lucide="trash-2"></i>
@@ -172,7 +191,15 @@
           </span>
         </button>
         <div class="sidebar-links">
-          <a class="language-link" href="./es/" lang="es">Español</a>
+          <div class="language-switcher">
+            <label class="visually-hidden" for="lang-select" data-i18n="language_select_label">Language</label>
+            <select id="lang-select" class="language-select" data-i18n-aria-label="language_select_label" aria-label="Language">
+              <option value="./" data-lang="en" selected>English</option><option value="./es/" data-lang="es">Español</option><option value="./pt/" data-lang="pt">Português</option><option value="./de/" data-lang="de">Deutsch</option><option value="./fr/" data-lang="fr">Français</option><option value="./it/" data-lang="it">Italiano</option>
+            </select>
+            <span class="language-select-icon" aria-hidden="true">
+              <i data-lucide="globe"></i>
+            </span>
+          </div>
         </div>
       </div>
     </aside>
@@ -370,6 +397,7 @@
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
   </div>
 
+
   <!-- Hidden File Input for automatic project import (.html or .zip) -->
   <input type="file" id="file-input" accept=".html,.htm,.zip" style="display: none;">
   <input type="file" id="asset-input" multiple accept=".png,.apng,.jpg,.jpeg,.webp,.gif,.svg,.ico,.avif,.bmp,.woff,.woff2,.ttf,.otf,.eot,.json,.map,.webmanifest,.txt,.md,.xml,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.wasm,.css,.js,.mjs,.cjs,.html,.htm" style="display: none;">
@@ -380,6 +408,60 @@
       <i data-lucide="file-up" class="drag-drop-icon"></i>
       <h3 id="drag-drop-title" data-i18n="drag_title_import">Drop to import files</h3>
       <p id="drag-drop-description" data-i18n="drag_desc_import">You can drop anywhere on the application</p>
+    </div>
+  </div>
+
+  <!-- Modal Importar -->
+  <div class="modal-overlay" id="modal-import" role="dialog" aria-modal="true" aria-labelledby="import-title" style="display: none;">
+    <div class="modal-card">
+      <header class="modal-header">
+        <div class="modal-title-group">
+          <i data-lucide="file-up" class="modal-title-icon"></i>
+          <div>
+            <h3 id="import-title" data-i18n="import_title">Import Project</h3>
+            <p data-i18n="import_subtitle">Open local files or load a public GitHub repository</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="modal-import-close" data-i18n-aria-label="close_dialog" aria-label="Close">
+          <i data-lucide="x"></i>
+        </button>
+      </header>
+      <div class="modal-body">
+        <div class="modal-tabs" role="tablist">
+          <button type="button" class="modal-tab-btn active" id="tab-import-local" role="tab" aria-selected="true" aria-controls="panel-import-local" data-import-tab="local" data-i18n="import_tab_local">Local file</button>
+          <button type="button" class="modal-tab-btn" id="tab-import-github" role="tab" aria-selected="false" aria-controls="panel-import-github" data-import-tab="github" data-i18n="import_tab_github">From GitHub</button>
+        </div>
+        <div id="panel-import-local" class="modal-tab-panel" role="tabpanel" aria-labelledby="tab-import-local">
+          <button type="button" class="modal-option-btn" id="btn-import-file-opt">
+            <div class="modal-option-icon-wrapper">
+              <i data-lucide="folder-up"></i>
+            </div>
+            <div class="modal-option-text">
+              <span class="modal-option-title" data-i18n="import_local_title">HTML or ZIP file</span>
+              <span class="modal-option-desc" data-i18n="import_local_desc">Select a .html file or a .zip project archive from your device</span>
+            </div>
+          </button>
+        </div>
+        <div id="panel-import-github" class="modal-tab-panel" role="tabpanel" aria-labelledby="tab-import-github" hidden>
+          <form id="github-import-form" class="github-import-form">
+            <div class="github-import-head">
+              <div class="modal-option-icon-wrapper">
+                <i data-lucide="git-branch"></i>
+              </div>
+              <div class="modal-option-text">
+                <label class="modal-option-title" for="github-import-input" data-i18n="import_github_title">Public GitHub repository</label>
+                <span class="modal-option-desc" data-i18n="import_github_desc">Paste a GitHub URL or owner/repo (e.g. user/repo or .../tree/branch/dir)</span>
+              </div>
+            </div>
+            <div class="github-import-row">
+              <input type="text" id="github-import-input" class="github-import-input" spellcheck="false" autocomplete="off" data-i18n-placeholder="import_github_placeholder" placeholder="https://github.com/owner/repo">
+              <button type="submit" id="btn-import-github-submit" class="github-import-submit">
+                <span data-i18n="import_github_btn">Load repository</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -435,8 +517,8 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- About Panel (slide-in from right) -->
-  <aside class="about-panel" id="about-panel" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="help-title" inert>
-    <div class="about-panel-content">
+  <aside class="about-panel" id="about-panel" data-nosnippet aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="help-title" inert>
+    <div class="about-panel-content" data-nosnippet>
       <header class="about-panel-header">
         <h2 id="help-title" data-i18n="about_title">Help</h2>
         <button class="about-close-btn" id="about-close-btn" data-i18n-aria-label="close_dialog" aria-label="Close">
@@ -444,7 +526,7 @@
         </button>
       </header>
       <div class="about-panel-body" id="about-panel-body"><section class="about-section"><h3>Edit and preview</h3><p>Use Simple for one HTML document. Use Files for a project with HTML, CSS, JavaScript and assets in folders. The preview updates as you edit.</p></section>
-<section class="about-section"><h3>Import and save</h3><p>Import HTML or ZIP with the buttons or by dragging it into the editor. Export HTML, ZIP or a local folder when your browser supports it.</p></section>
+<section class="about-section"><h3>Import and save</h3><p>Import HTML, ZIP or a public GitHub repository with the Import button or by dragging files into the editor. Export HTML, ZIP or a local folder when your browser supports it.</p></section>
 <section class="about-section"><h3>Local storage</h3><p>Files are processed in your browser. Theme, layout and editor recovery use local browser storage. Export a copy to keep your work; clearing browser data removes recovery.</p></section>
 <section class="about-section"><h3>Project preview</h3><p>Files mode requires HTTPS or localhost. Use browser-ready code; projects that need a server or a build must be prepared before import. Scripts and resources in the preview can access the Internet.</p></section><section class="about-section"><h3>Keyboard shortcuts</h3><div class="about-shortcuts-list"><div class="about-shortcut-row"><kbd>Ctrl + Z</kbd><span>Undo</span></div><div class="about-shortcut-row"><kbd>Ctrl + Y</kbd><span>Redo</span></div><div class="about-shortcut-row"><kbd>Ctrl + S</kbd><span>Export</span></div><div class="about-shortcut-row"><kbd>Ctrl + O</kbd><span>Import</span></div><div class="about-shortcut-row"><kbd>Ctrl + P</kbd><span>Open full page</span></div><div class="about-shortcut-row"><kbd>Ctrl + +/−</kbd><span>Editor zoom</span></div><div class="about-shortcut-row"><kbd>Ctrl + 0</kbd><span>Reset zoom</span></div></div><p class="about-note">On macOS, use ⌘ instead of Ctrl.</p></section>
       </div>

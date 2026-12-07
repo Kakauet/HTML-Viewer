@@ -527,7 +527,7 @@ function renderFileExplorer() {
       return;
     }
 
-    if (typeof showDragDropLoading === 'function') showDragDropLoading(currentLocale === 'es' ? 'Añadiendo archivos...' : 'Adding files...');
+    if (typeof showDragDropLoading === 'function') showDragDropLoading(t('drag_adding_title'));
     try {
       const addedCount = await addDroppedFilesToProject(snapshotDataTransfer(e.dataTransfer), '');
       finishExternalFileDrag({ keepExplorerOpen: addedCount > 0 });
@@ -760,7 +760,7 @@ function renderTreeChildren(parentNode, container, depth) {
         const targetFolder = position === 'inside' ? node.path : getParentPath(node.path);
 
         if (position === 'inside') collapsedFolders.delete(node.path);
-        if (typeof showDragDropLoading === 'function') showDragDropLoading(currentLocale === 'es' ? 'Añadiendo archivos...' : 'Adding files...');
+        if (typeof showDragDropLoading === 'function') showDragDropLoading(t('drag_adding_title'));
         let addedCount = 0;
         try {
           addedCount = await addDroppedFilesToProject(snapshotDataTransfer(e.dataTransfer), targetFolder);
@@ -944,7 +944,7 @@ function renderTreeChildren(parentNode, container, depth) {
         }
 
         const parentPath = getParentPath(file.name);
-        if (typeof showDragDropLoading === 'function') showDragDropLoading(currentLocale === 'es' ? 'Añadiendo archivos...' : 'Adding files...');
+        if (typeof showDragDropLoading === 'function') showDragDropLoading(t('drag_adding_title'));
         const addedCount = await addDroppedFilesToProject(snapshotDataTransfer(e.dataTransfer), parentPath);
         finishExternalFileDrag({ keepExplorerOpen: addedCount > 0 });
         if (addedCount > 0) {
