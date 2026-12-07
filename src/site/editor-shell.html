@@ -96,16 +96,20 @@
   <!-- JSZip is loaded on demand by the import/export module. -->
   <script defer src="/app.bundle.js"></script>
   <script>
-    if (location.hostname === 'instantviewer.online' && window === window.top) {
-      const analytics = document.createElement('script');
-      analytics.src = 'https://cloud.umami.is/script.js';
-      analytics.async = true;
-      analytics.dataset.websiteId = 'f6cdfa92-f540-4b83-8cee-a6972ae230e4';
-      analytics.dataset.excludeSearch = 'true';
-      analytics.dataset.excludeHash = 'true';
-      document.head.append(analytics);
-    }
+    window.umamiConfig = {
+      domains: ['instantviewer.online'],
+      autoTrack: window === window.top,
+      excludeSearch: true,
+      excludeHash: true,
+      beforeSend(type, payload) {
+        return {
+          ...payload,
+          referrer: payload.referrer ? new URL(payload.referrer, location.origin).origin : ''
+        };
+      }
+    };
   </script>
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="f6cdfa92-f540-4b83-8cee-a6972ae230e4"></script>
 </head>
 <body{{bodyClass}}>
   <a class="skip-link" href="#workspace-container">{{skip}}</a>
@@ -340,15 +344,15 @@
               <span class="preview-console-badge" id="preview-console-badge" hidden>0</span>
             </button>
             <div class="preview-controls device-controls" id="preview-controls">
-              <button class="control-btn active" data-size="100%" data-i18n-title="emulator_desktop_title" data-i18n-aria-label="emulator_desktop_title" title="Vista de escritorio" aria-label="Vista de escritorio">
+              <button class="control-btn active" data-size="100%" data-viewport="desktop" data-i18n-title="emulator_desktop_title" data-i18n-aria-label="emulator_desktop_title" title="Vista de escritorio" aria-label="Vista de escritorio">
                 <i data-lucide="monitor"></i>
                 <span data-i18n="emulator_desktop">Escritorio</span>
               </button>
-              <button class="control-btn" data-size="768px" data-i18n-title="emulator_tablet_title" data-i18n-aria-label="emulator_tablet_title" title="Vista de tablet" aria-label="Vista de tablet">
+              <button class="control-btn" data-size="768px" data-viewport="tablet" data-i18n-title="emulator_tablet_title" data-i18n-aria-label="emulator_tablet_title" title="Vista de tablet" aria-label="Vista de tablet">
                 <i data-lucide="tablet"></i>
                 <span data-i18n="emulator_tablet">Tablet</span>
               </button>
-              <button class="control-btn" data-size="375px" data-i18n-title="emulator_mobile_title" data-i18n-aria-label="emulator_mobile_title" title="Vista móvil" aria-label="Vista móvil">
+              <button class="control-btn" data-size="375px" data-viewport="mobile" data-i18n-title="emulator_mobile_title" data-i18n-aria-label="emulator_mobile_title" title="Vista móvil" aria-label="Vista móvil">
                 <i data-lucide="smartphone"></i>
                 <span data-i18n="emulator_mobile">Móvil</span>
               </button>

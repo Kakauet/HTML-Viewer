@@ -95,18 +95,22 @@
   <!-- Lucide Icons (local copy avoids intermittent CDN startup failures) -->
   <script defer src="../../lucide.min.js?v=8c04e0243520"></script>
   <!-- JSZip is loaded on demand by the import/export module. -->
-  <script defer src="../../app.bundle.js?v=f4e75b476505"></script>
+  <script defer src="../../app.bundle.js?v=7ac374f0b00f"></script>
   <script>
-    if (location.hostname === 'instantviewer.online' && window === window.top) {
-      const analytics = document.createElement('script');
-      analytics.src = 'https://cloud.umami.is/script.js';
-      analytics.async = true;
-      analytics.dataset.websiteId = 'f6cdfa92-f540-4b83-8cee-a6972ae230e4';
-      analytics.dataset.excludeSearch = 'true';
-      analytics.dataset.excludeHash = 'true';
-      document.head.append(analytics);
-    }
+    window.umamiConfig = {
+      domains: ['instantviewer.online'],
+      autoTrack: window === window.top,
+      excludeSearch: true,
+      excludeHash: true,
+      beforeSend(type, payload) {
+        return {
+          ...payload,
+          referrer: payload.referrer ? new URL(payload.referrer, location.origin).origin : ''
+        };
+      }
+    };
   </script>
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="f6cdfa92-f540-4b83-8cee-a6972ae230e4"></script>
 </head>
 <body class="has-tool-info">
   <a class="skip-link" href="#workspace-container">Vai all’editor</a>
@@ -172,10 +176,10 @@
               <button id="btn-sample" class="sidebar-example-item sidebar-example-btn" type="button">
                 <span data-i18n="sidebar_sample">Esempio base</span>
               </button>
-              <a class="sidebar-example-item" href="../../it/editor-html-css-js/">Progetto multi-file</a>
-              <a class="sidebar-example-item" href="../../it/visualizzatore-zip-html/">Progetto ZIP</a>
-              <a class="sidebar-example-item active" href="../../it/anteprima-email-html/" aria-current="page">Email HTML</a>
-              <a class="sidebar-example-item" href="../../it/anteprima-html-ia/">HTML IA</a>
+              <a class="sidebar-example-item" href="../../it/editor-html-css-js/" data-example="multi-file">Progetto multi-file</a>
+              <a class="sidebar-example-item" href="../../it/visualizzatore-zip-html/" data-example="zip-viewer">Progetto ZIP</a>
+              <a class="sidebar-example-item active" href="../../it/anteprima-email-html/" data-example="email-preview" aria-current="page">Email HTML</a>
+              <a class="sidebar-example-item" href="../../it/anteprima-html-ia/" data-example="ai-html">HTML IA</a>
             </div>
           </details>
           <button id="btn-share" class="nav-button">
@@ -352,15 +356,15 @@
               <span class="preview-console-badge" id="preview-console-badge" hidden>0</span>
             </button>
             <div class="preview-controls device-controls" id="preview-controls">
-              <button class="control-btn active" data-size="100%" data-i18n-title="emulator_desktop_title" data-i18n-aria-label="emulator_desktop_title" title="Vista desktop" aria-label="Vista desktop">
+              <button class="control-btn active" data-size="100%" data-viewport="desktop" data-i18n-title="emulator_desktop_title" data-i18n-aria-label="emulator_desktop_title" title="Vista desktop" aria-label="Vista desktop">
                 <i data-lucide="monitor"></i>
                 <span data-i18n="emulator_desktop">Desktop</span>
               </button>
-              <button class="control-btn" data-size="768px" data-i18n-title="emulator_tablet_title" data-i18n-aria-label="emulator_tablet_title" title="Vista tablet" aria-label="Vista tablet">
+              <button class="control-btn" data-size="768px" data-viewport="tablet" data-i18n-title="emulator_tablet_title" data-i18n-aria-label="emulator_tablet_title" title="Vista tablet" aria-label="Vista tablet">
                 <i data-lucide="tablet"></i>
                 <span data-i18n="emulator_tablet">Tablet</span>
               </button>
-              <button class="control-btn" data-size="375px" data-i18n-title="emulator_mobile_title" data-i18n-aria-label="emulator_mobile_title" title="Vista mobile" aria-label="Vista mobile">
+              <button class="control-btn" data-size="375px" data-viewport="mobile" data-i18n-title="emulator_mobile_title" data-i18n-aria-label="emulator_mobile_title" title="Vista mobile" aria-label="Vista mobile">
                 <i data-lucide="smartphone"></i>
                 <span data-i18n="emulator_mobile">Mobile</span>
               </button>

@@ -761,7 +761,7 @@ function buildSidebarExampleLinks(lang, currentRoutePath) {
     .filter(item => item.lang === lang)
     .map(item => {
       const active = item.path === currentRoutePath;
-      return `              <a class="sidebar-example-item${active ? ' active' : ''}" href="${relativeRouteHref(currentRoutePath, item.path)}"${active ? ' aria-current="page"' : ''}>${escape(item.shortLabel)}</a>`;
+      return `              <a class="sidebar-example-item${active ? ' active' : ''}" href="${relativeRouteHref(currentRoutePath, item.path)}" data-example="${item.preset}"${active ? ' aria-current="page"' : ''}>${escape(item.shortLabel)}</a>`;
     })
     .join('\n');
 }

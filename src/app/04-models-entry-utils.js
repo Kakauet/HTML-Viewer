@@ -75,7 +75,7 @@ function createModelForFile(file) {
   const fileId = file.id;
   const model = monaco.editor.createModel(file.content || '', language);
   fileModels[fileId] = model;
-  model.onDidChangeContent(() => {
+  model.onDidChangeContent(event => {
     // History replaces file records with clones.  Resolve by id on every
     // event so an old listener can never keep mutating a discarded object.
     const currentFile = files.find(item => item.id === fileId);
@@ -83,6 +83,7 @@ function createModelForFile(file) {
     const previousContent = currentFile.content || '';
     const nextContent = model.getValue();
     if (!isRestoringHistory) {
+      if (!event.isFlush && nextContent !== previousContent) trackSessionEvent('editor_first_edit');
       window.cancelPendingImportOperations?.();
       handleTextChange({
         contentOverrides: { [fileId]: previousContent },

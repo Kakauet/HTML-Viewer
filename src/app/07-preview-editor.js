@@ -1100,10 +1100,11 @@ function initFallbackEditor(showToastFlag = false, { render = true } = {}) {
   initFallbackTouchScroll();
   scheduleFallbackEditorChromeSync();
 
-  fallbackTextarea.addEventListener('input', () => {
+  fallbackTextarea.addEventListener('input', event => {
     const previousValue = fallbackLastKnownValue;
     const activeFile = editorMode === 'split' ? files.find(file => file.id === activeFileId) : getEntryFile();
     if (!isRestoringHistory) {
+      if (event.isTrusted && fallbackTextarea.value !== previousValue) trackSessionEvent('editor_first_edit');
       // The DOM input event exposes the new value only.  Use the last value
       // observed by the fallback to capture the actual pre-edit snapshot.
       handleTextChange({
@@ -1284,11 +1285,12 @@ function upgradeToMonaco() {
         // Create the models for Monaco Editor
          unifiedModel = monaco.editor.createModel(initialEditorValue, 'html');
          unifiedLastKnownContent = initialEditorValue;
-         unifiedModel.onDidChangeContent(() => {
+         unifiedModel.onDidChangeContent(event => {
            const previousContent = unifiedLastKnownContent;
            const nextContent = unifiedModel.getValue();
            const entryFile = getEntryFile();
            if (!isRestoringHistory) {
+             if (!event.isFlush && nextContent !== previousContent) trackSessionEvent('editor_first_edit');
              window.cancelPendingImportOperations?.();
              handleTextChange({
                unifiedContent: previousContent,

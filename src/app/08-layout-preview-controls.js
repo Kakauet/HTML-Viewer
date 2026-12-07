@@ -313,6 +313,7 @@ const previewReloadBtn = document.getElementById('btn-preview-reload');
 controlButtons.forEach(btn => {
   btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
   btn.addEventListener('click', () => {
+    const changed = !btn.classList.contains('active');
     controlButtons.forEach(b => {
       b.classList.remove('active');
       b.setAttribute('aria-pressed', 'false');
@@ -329,6 +330,7 @@ controlButtons.forEach(btn => {
       iframeWrapper.classList.add('restricted-tablet');
     }
 
+    if (changed) trackEvent('switch_viewport', { viewport: btn.dataset.viewport });
     queueEditorLayout();
   });
 });
@@ -408,6 +410,7 @@ function sendDocumentToFullPage(previewWindow, hostUrl, html) {
 }
 
 document.getElementById('btn-preview-full').addEventListener('click', async () => {
+  trackEvent('ui_action', { action: 'full_page' });
   if (!editor) return;
   // Opened synchronously so the browser ties the window to this click.
   const previewWindow = window.open('', '_blank');
@@ -440,6 +443,7 @@ document.getElementById('btn-preview-full').addEventListener('click', async () =
 
 // 2. Highlight (Full Page) / Focus Mode Toggle
 document.getElementById('btn-highlight-full').addEventListener('click', () => {
+  trackEvent('ui_action', { action: 'focus_mode' });
   const appContainer = document.querySelector('.app-container');
   const btn = document.getElementById('btn-highlight-full');
   const icon = btn.querySelector('[data-lucide]');
@@ -464,11 +468,21 @@ document.getElementById('btn-highlight-full').addEventListener('click', () => {
 document.getElementById('btn-sample').addEventListener('click', () => {
   if (!editor) return;
   setEditorValue(DEFAULT_SAMPLE_CODE);
+  trackEvent('open_example', { example: 'basic' });
   showUndoableToast(t('toast_sample_loaded'));
+});
+
+document.querySelectorAll('.sidebar-examples-list a[data-example]').forEach(link => {
+  const trackExample = () => trackEvent('open_example', { example: link.dataset.example });
+  link.addEventListener('click', trackExample);
+  link.addEventListener('auxclick', event => {
+    if (event.button === 1) trackExample();
+  });
 });
 
 // 4. Clear
 document.getElementById('btn-clear').addEventListener('click', () => {
+  trackEvent('ui_action', { action: 'clear_all' });
   if (!editor) return;
   setEditorValue('');
   showUndoableToast(t('toast_editor_cleared'));
@@ -515,6 +529,7 @@ if (assetInput) {
       }
       if (targetProjectIdentity !== projectIdentity) return;
       addFilesToProject(records, '');
+      if (records.length) trackEvent('import_project', { source: 'file' });
       showToast(t('toast_files_added', { count: records.length }));
     } finally {
       pendingAssetTargetPath = '';

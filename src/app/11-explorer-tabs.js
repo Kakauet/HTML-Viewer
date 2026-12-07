@@ -1388,16 +1388,16 @@ function initEditorModeSelector() {
   const btnRedo = document.getElementById('btn-redo');
 
   if (btnUnified) {
-    btnUnified.addEventListener('click', () => switchEditorMode('unified'));
+    btnUnified.addEventListener('click', () => switchEditorMode('unified', true, { fromControl: true }));
   }
   if (btnSplit) {
-    btnSplit.addEventListener('click', () => switchEditorMode('split'));
+    btnSplit.addEventListener('click', () => switchEditorMode('split', true, { fromControl: true }));
   }
   if (btnToggleExplorer) {
     btnToggleExplorer.addEventListener('click', () => {
       if (window.innerWidth > 768) {
         if (editorMode === 'unified') {
-          switchEditorMode('split');
+          switchEditorMode('split', true, { fromControl: true });
         } else {
           toggleFileExplorer();
         }

@@ -235,6 +235,7 @@ function loadProjectFiles(newFiles, toastMessage = '', projectName = '', options
   if (toastMessage) {
     showToast(toastMessage);
   }
+  if (options.source) trackEvent('import_project', { source: options.source });
   return true;
 }
 
@@ -400,6 +401,7 @@ async function exportToFolder() {
       await writable.close();
     }
 
+    trackEvent('export_project');
     showToast(t('toast_local_export_success'));
     closeModal('modal-export');
   } catch (err) {
@@ -437,6 +439,7 @@ async function importSingleHtmlFile(file, operationToken = null) {
     }
 
     showToast(t('toast_html_imported', { name: file.name }));
+    trackEvent('import_project', { source: 'file' });
     return true;
   } catch (err) {
     if (token === importGeneration) {
@@ -498,7 +501,7 @@ async function importFromZip(zipFile, operationToken = null) {
       newFiles,
       t('toast_folder_imported', { count: newFiles.length }),
       zipName,
-      { importToken: token }
+      { importToken: token, source: 'zip' }
     );
   } catch (err) {
     if (token === importGeneration) {
@@ -700,6 +703,8 @@ async function addDroppedFilesToProject(dataTransfer, targetPath = '', operation
     // path (including nested directory entries). Do not prepend it a second
     // time when committing the batch.
     addFilesToProject(records, '');
+    const hasDirectory = Array.from(dataTransfer.items || []).some(item => item.webkitGetAsEntry?.()?.isDirectory);
+    trackEvent('import_project', { source: hasDirectory ? 'folder' : 'file' });
     return records.length;
   } catch (error) {
     if (token === importGeneration && identityAtStart === projectIdentity) {
@@ -743,7 +748,7 @@ async function importDroppedFilesGlobally(dataTransfer) {
       records,
       t('toast_folder_imported', { count: records.length }),
       t('imported_project_name'),
-      { importToken: token }
+      { importToken: token, source: items.some(item => item.webkitGetAsEntry?.()?.isDirectory) ? 'folder' : 'file' }
     );
     return { imported: imported, project: Boolean(imported) };
   }
@@ -900,7 +905,7 @@ async function importFolderEntry(directoryEntry, operationToken = null) {
       newFiles,
       t('toast_folder_imported', { count: newFiles.length }),
       folderName,
-      { importToken: token }
+      { importToken: token, source: 'folder' }
     );
   } catch (err) {
     if (token === importGeneration) {
@@ -937,6 +942,7 @@ function initImportExportOptions() {
   if (langSelect) {
     langSelect.addEventListener('change', () => {
       if (langSelect.value) {
+        trackEvent('change_language', { to: langSelect.selectedOptions[0]?.dataset.lang });
         window.location.href = langSelect.value;
       }
     });
@@ -1032,6 +1038,7 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
 
   htmlEl.setAttribute('data-theme', newTheme);
+  trackEvent('ui_action', { action: newTheme === 'dark' ? 'theme_dark' : 'theme_light' });
   writeStoredValue('theme', newTheme);
 
   // Update UI Text
@@ -1181,6 +1188,7 @@ async function shareCurrentProject() {
       return false;
     }
 
+    trackEvent('share_url');
     const copied = await copyTextToClipboard(shareUrl.href);
     if (!copied) {
       showToast(t('toast_clipboard_error'), 'error');
@@ -1676,7 +1684,7 @@ async function loadProjectFromGitHub(rawSpec) {
 
     const projectName = (spec.subdir ? spec.subdir.split('/').filter(Boolean).pop() : '') || spec.repo;
     const toastMessage = t(wasLimited ? 'toast_github_loaded_limited' : 'toast_github_loaded', { count: records.length });
-    return Boolean(loadProjectFiles(records, toastMessage, projectName, { importToken: token }));
+    return Boolean(loadProjectFiles(records, toastMessage, projectName, { importToken: token, source: 'github' }));
   } catch (error) {
     if (token !== importGeneration) return false;
     const reason = error?.githubReason || 'api-error';

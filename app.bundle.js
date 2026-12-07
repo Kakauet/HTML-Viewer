@@ -2697,6 +2697,7 @@ function downloadBlob(blob, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(downloadUrl), 30000);
+  trackEvent('export_project');
 }
 
 // App State
@@ -2810,6 +2811,107 @@ let historyRestoreInProgress = false;
 let importGeneration = 0;
 let importCommitInProgress = false;
 let projectIdentity = 0;
+;
+
+/* ---- src/app/00-analytics.js ---- */
+// Only known events and fixed values can leave the editor.
+const eventFields = {
+  editor_first_edit: null,
+  import_project: ['source', ['file', 'folder', 'zip', 'github']],
+  export_project: null,
+  share_url: null,
+  switch_mode: ['mode', ['simple', 'files']],
+  switch_viewport: ['viewport', ['desktop', 'tablet', 'mobile']],
+  open_example: ['example', ['basic', 'multi-file', 'zip-viewer', 'email-preview', 'ai-html']],
+  ui_action: ['action', ['full_page', 'focus_mode', 'clear_all', 'help', 'theme_dark', 'theme_light']],
+  change_language: ['to', ['en', 'es', 'fr', 'de', 'it', 'pt']],
+  engaged_30s: null,
+  engaged_2m: null
+};
+
+const analyticsEnabled = location.protocol === 'https:' &&
+  location.hostname === 'instantviewer.online' && window === window.top;
+const analyticsSessionEvents = new Set();
+
+function trackEvent(name, data) {
+  try {
+    if (!analyticsEnabled || typeof window.umami?.track !== 'function') return false;
+    if (!Object.hasOwn(eventFields, name)) return false;
+    const field = eventFields[name];
+    let payload;
+    if (field) {
+      const [key, values] = field;
+      const value = data?.[key];
+      if (!values.includes(value)) return false;
+      payload = { [key]: value };
+    }
+    window.umami.track(name, payload)?.catch?.(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function trackSessionEvent(name) {
+  if (!analyticsEnabled || analyticsSessionEvents.has(name)) return;
+  const key = `instantviewer:analytics:${name}`;
+  try {
+    if (sessionStorage.getItem(key)) {
+      analyticsSessionEvents.add(name);
+      return;
+    }
+  } catch {}
+  if (!trackEvent(name)) return;
+  analyticsSessionEvents.add(name);
+  try {
+    sessionStorage.setItem(key, '1');
+  } catch {}
+}
+
+function initEngagementTracking() {
+  if (!analyticsEnabled) return;
+  const storageKey = 'instantviewer:analytics:visible-ms';
+  const milestones = [[30_000, 'engaged_30s'], [120_000, 'engaged_2m']];
+  let visibleMs = 0;
+  let visibleSince = null;
+  let timeout;
+  let pageActive = true;
+
+  function updateVisibleTime() {
+    clearTimeout(timeout);
+    const now = performance.now();
+    if (visibleSince !== null) visibleMs += now - visibleSince;
+    visibleSince = pageActive && document.visibilityState === 'visible' ? now : null;
+
+    // Restore time accumulated before a reload or a visit to another editor page.
+    // On BFCache resume, the cached page may have an older in-memory value.
+    try {
+      const stored = Number(sessionStorage.getItem(storageKey));
+      if (Number.isFinite(stored)) visibleMs = Math.max(visibleMs, stored);
+      sessionStorage.setItem(storageKey, String(Math.min(visibleMs, 120_000)));
+    } catch {}
+    if (visibleSince === null) return;
+
+    for (const [threshold, name] of milestones) {
+      if (visibleMs < threshold) {
+        timeout = setTimeout(updateVisibleTime, threshold - visibleMs);
+        break;
+      }
+      trackSessionEvent(name);
+    }
+  }
+
+  document.addEventListener('visibilitychange', updateVisibleTime);
+  window.addEventListener('pagehide', () => {
+    pageActive = false;
+    updateVisibleTime();
+  });
+  window.addEventListener('pageshow', () => {
+    pageActive = true;
+    updateVisibleTime();
+  });
+  updateVisibleTime();
+}
 ;
 
 /* ---- src/app/01-history.js ---- */
@@ -4127,7 +4229,7 @@ function createModelForFile(file) {
   const fileId = file.id;
   const model = monaco.editor.createModel(file.content || '', language);
   fileModels[fileId] = model;
-  model.onDidChangeContent(() => {
+  model.onDidChangeContent(event => {
     // History replaces file records with clones.  Resolve by id on every
     // event so an old listener can never keep mutating a discarded object.
     const currentFile = files.find(item => item.id === fileId);
@@ -4135,6 +4237,7 @@ function createModelForFile(file) {
     const previousContent = currentFile.content || '';
     const nextContent = model.getValue();
     if (!isRestoringHistory) {
+      if (!event.isFlush && nextContent !== previousContent) trackSessionEvent('editor_first_edit');
       window.cancelPendingImportOperations?.();
       handleTextChange({
         contentOverrides: { [fileId]: previousContent },
@@ -7206,10 +7309,11 @@ function initFallbackEditor(showToastFlag = false, { render = true } = {}) {
   initFallbackTouchScroll();
   scheduleFallbackEditorChromeSync();
 
-  fallbackTextarea.addEventListener('input', () => {
+  fallbackTextarea.addEventListener('input', event => {
     const previousValue = fallbackLastKnownValue;
     const activeFile = editorMode === 'split' ? files.find(file => file.id === activeFileId) : getEntryFile();
     if (!isRestoringHistory) {
+      if (event.isTrusted && fallbackTextarea.value !== previousValue) trackSessionEvent('editor_first_edit');
       // The DOM input event exposes the new value only.  Use the last value
       // observed by the fallback to capture the actual pre-edit snapshot.
       handleTextChange({
@@ -7390,11 +7494,12 @@ function upgradeToMonaco() {
         // Create the models for Monaco Editor
          unifiedModel = monaco.editor.createModel(initialEditorValue, 'html');
          unifiedLastKnownContent = initialEditorValue;
-         unifiedModel.onDidChangeContent(() => {
+         unifiedModel.onDidChangeContent(event => {
            const previousContent = unifiedLastKnownContent;
            const nextContent = unifiedModel.getValue();
            const entryFile = getEntryFile();
            if (!isRestoringHistory) {
+             if (!event.isFlush && nextContent !== previousContent) trackSessionEvent('editor_first_edit');
              window.cancelPendingImportOperations?.();
              handleTextChange({
                unifiedContent: previousContent,
@@ -8080,6 +8185,7 @@ const previewReloadBtn = document.getElementById('btn-preview-reload');
 controlButtons.forEach(btn => {
   btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
   btn.addEventListener('click', () => {
+    const changed = !btn.classList.contains('active');
     controlButtons.forEach(b => {
       b.classList.remove('active');
       b.setAttribute('aria-pressed', 'false');
@@ -8096,6 +8202,7 @@ controlButtons.forEach(btn => {
       iframeWrapper.classList.add('restricted-tablet');
     }
 
+    if (changed) trackEvent('switch_viewport', { viewport: btn.dataset.viewport });
     queueEditorLayout();
   });
 });
@@ -8175,6 +8282,7 @@ function sendDocumentToFullPage(previewWindow, hostUrl, html) {
 }
 
 document.getElementById('btn-preview-full').addEventListener('click', async () => {
+  trackEvent('ui_action', { action: 'full_page' });
   if (!editor) return;
   // Opened synchronously so the browser ties the window to this click.
   const previewWindow = window.open('', '_blank');
@@ -8207,6 +8315,7 @@ document.getElementById('btn-preview-full').addEventListener('click', async () =
 
 // 2. Highlight (Full Page) / Focus Mode Toggle
 document.getElementById('btn-highlight-full').addEventListener('click', () => {
+  trackEvent('ui_action', { action: 'focus_mode' });
   const appContainer = document.querySelector('.app-container');
   const btn = document.getElementById('btn-highlight-full');
   const icon = btn.querySelector('[data-lucide]');
@@ -8231,11 +8340,21 @@ document.getElementById('btn-highlight-full').addEventListener('click', () => {
 document.getElementById('btn-sample').addEventListener('click', () => {
   if (!editor) return;
   setEditorValue(DEFAULT_SAMPLE_CODE);
+  trackEvent('open_example', { example: 'basic' });
   showUndoableToast(t('toast_sample_loaded'));
+});
+
+document.querySelectorAll('.sidebar-examples-list a[data-example]').forEach(link => {
+  const trackExample = () => trackEvent('open_example', { example: link.dataset.example });
+  link.addEventListener('click', trackExample);
+  link.addEventListener('auxclick', event => {
+    if (event.button === 1) trackExample();
+  });
 });
 
 // 4. Clear
 document.getElementById('btn-clear').addEventListener('click', () => {
+  trackEvent('ui_action', { action: 'clear_all' });
   if (!editor) return;
   setEditorValue('');
   showUndoableToast(t('toast_editor_cleared'));
@@ -8282,6 +8401,7 @@ if (assetInput) {
       }
       if (targetProjectIdentity !== projectIdentity) return;
       addFilesToProject(records, '');
+      if (records.length) trackEvent('import_project', { source: 'file' });
       showToast(t('toast_files_added', { count: records.length }));
     } finally {
       pendingAssetTargetPath = '';
@@ -8584,6 +8704,7 @@ function loadProjectFiles(newFiles, toastMessage = '', projectName = '', options
   if (toastMessage) {
     showToast(toastMessage);
   }
+  if (options.source) trackEvent('import_project', { source: options.source });
   return true;
 }
 
@@ -8749,6 +8870,7 @@ async function exportToFolder() {
       await writable.close();
     }
 
+    trackEvent('export_project');
     showToast(t('toast_local_export_success'));
     closeModal('modal-export');
   } catch (err) {
@@ -8786,6 +8908,7 @@ async function importSingleHtmlFile(file, operationToken = null) {
     }
 
     showToast(t('toast_html_imported', { name: file.name }));
+    trackEvent('import_project', { source: 'file' });
     return true;
   } catch (err) {
     if (token === importGeneration) {
@@ -8847,7 +8970,7 @@ async function importFromZip(zipFile, operationToken = null) {
       newFiles,
       t('toast_folder_imported', { count: newFiles.length }),
       zipName,
-      { importToken: token }
+      { importToken: token, source: 'zip' }
     );
   } catch (err) {
     if (token === importGeneration) {
@@ -9049,6 +9172,8 @@ async function addDroppedFilesToProject(dataTransfer, targetPath = '', operation
     // path (including nested directory entries). Do not prepend it a second
     // time when committing the batch.
     addFilesToProject(records, '');
+    const hasDirectory = Array.from(dataTransfer.items || []).some(item => item.webkitGetAsEntry?.()?.isDirectory);
+    trackEvent('import_project', { source: hasDirectory ? 'folder' : 'file' });
     return records.length;
   } catch (error) {
     if (token === importGeneration && identityAtStart === projectIdentity) {
@@ -9092,7 +9217,7 @@ async function importDroppedFilesGlobally(dataTransfer) {
       records,
       t('toast_folder_imported', { count: records.length }),
       t('imported_project_name'),
-      { importToken: token }
+      { importToken: token, source: items.some(item => item.webkitGetAsEntry?.()?.isDirectory) ? 'folder' : 'file' }
     );
     return { imported: imported, project: Boolean(imported) };
   }
@@ -9249,7 +9374,7 @@ async function importFolderEntry(directoryEntry, operationToken = null) {
       newFiles,
       t('toast_folder_imported', { count: newFiles.length }),
       folderName,
-      { importToken: token }
+      { importToken: token, source: 'folder' }
     );
   } catch (err) {
     if (token === importGeneration) {
@@ -9286,6 +9411,7 @@ function initImportExportOptions() {
   if (langSelect) {
     langSelect.addEventListener('change', () => {
       if (langSelect.value) {
+        trackEvent('change_language', { to: langSelect.selectedOptions[0]?.dataset.lang });
         window.location.href = langSelect.value;
       }
     });
@@ -9381,6 +9507,7 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
 
   htmlEl.setAttribute('data-theme', newTheme);
+  trackEvent('ui_action', { action: newTheme === 'dark' ? 'theme_dark' : 'theme_light' });
   writeStoredValue('theme', newTheme);
 
   // Update UI Text
@@ -9530,6 +9657,7 @@ async function shareCurrentProject() {
       return false;
     }
 
+    trackEvent('share_url');
     const copied = await copyTextToClipboard(shareUrl.href);
     if (!copied) {
       showToast(t('toast_clipboard_error'), 'error');
@@ -10025,7 +10153,7 @@ async function loadProjectFromGitHub(rawSpec) {
 
     const projectName = (spec.subdir ? spec.subdir.split('/').filter(Boolean).pop() : '') || spec.repo;
     const toastMessage = t(wasLimited ? 'toast_github_loaded_limited' : 'toast_github_loaded', { count: records.length });
-    return Boolean(loadProjectFiles(records, toastMessage, projectName, { importToken: token }));
+    return Boolean(loadProjectFiles(records, toastMessage, projectName, { importToken: token, source: 'github' }));
   } catch (error) {
     if (token !== importGeneration) return false;
     const reason = error?.githubReason || 'api-error';
@@ -10073,7 +10201,7 @@ window.addEventListener('hashchange', () => {
 
 /* ---- src/app/10-editor-mode-assets.js ---- */
 // Switch editor mode (unified <-> split)
-async function switchEditorMode(newMode, migrate = true, { render = true } = {}) {
+async function switchEditorMode(newMode, migrate = true, { render = true, fromControl = false } = {}) {
   if (editorMode === newMode) return;
   if (!isRestoringHistory) window.cancelPendingRecovery?.();
   // Invalidate delayed work from the previous renderer before changing any
@@ -10216,6 +10344,7 @@ async function switchEditorMode(newMode, migrate = true, { render = true } = {})
       }
     }, 250);
   }
+  if (fromControl) trackEvent('switch_mode', { mode: newMode === 'unified' ? 'simple' : 'files' });
 }
 
 // Function to save fallback tab content in memory
@@ -12007,16 +12136,16 @@ function initEditorModeSelector() {
   const btnRedo = document.getElementById('btn-redo');
 
   if (btnUnified) {
-    btnUnified.addEventListener('click', () => switchEditorMode('unified'));
+    btnUnified.addEventListener('click', () => switchEditorMode('unified', true, { fromControl: true }));
   }
   if (btnSplit) {
-    btnSplit.addEventListener('click', () => switchEditorMode('split'));
+    btnSplit.addEventListener('click', () => switchEditorMode('split', true, { fromControl: true }));
   }
   if (btnToggleExplorer) {
     btnToggleExplorer.addEventListener('click', () => {
       if (window.innerWidth > 768) {
         if (editorMode === 'unified') {
-          switchEditorMode('split');
+          switchEditorMode('split', true, { fromControl: true });
         } else {
           toggleFileExplorer();
         }
@@ -12309,6 +12438,7 @@ function initState() {
   // Initialize import/export modals and triggers
   initImportExportOptions();
   initAssetPreviewActions();
+  initEngagementTracking();
 
   // Initialize automatic drag & drop import
   initDragAndDrop();
@@ -12350,6 +12480,7 @@ function initAboutPanel() {
     target?.focus({ preventScroll: true });
   }
   openButton.addEventListener('click', () => {
+    trackEvent('ui_action', { action: 'help' });
     returnFocus = openButton;
     panel.inert = false;
     panel.classList.add('open');

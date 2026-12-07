@@ -20,6 +20,7 @@ function initAboutPanel() {
     target?.focus({ preventScroll: true });
   }
   openButton.addEventListener('click', () => {
+    trackEvent('ui_action', { action: 'help' });
     returnFocus = openButton;
     panel.inert = false;
     panel.classList.add('open');

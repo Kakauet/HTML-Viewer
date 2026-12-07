@@ -2694,6 +2694,7 @@ function downloadBlob(blob, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(downloadUrl), 30000);
+  trackEvent('export_project');
 }
 
 // App State

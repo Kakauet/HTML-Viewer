@@ -251,6 +251,7 @@ function initState() {
   // Initialize import/export modals and triggers
   initImportExportOptions();
   initAssetPreviewActions();
+  initEngagementTracking();
 
   // Initialize automatic drag & drop import
   initDragAndDrop();

@@ -12,6 +12,7 @@ const list = directory => fs.readdirSync(directory, { withFileTypes: true }).fla
   return entry.isDirectory() ? list(full) : [full];
 });
 const configuredMount = (process.env.BASE_PATH || '').replace(/\/$/, '');
+const umamiScript = 'https://cloud.umami.is/script.js';
 const homePages = [
   'index.html',
   'es/index.html',
@@ -60,6 +61,10 @@ async function verify(browser, mount, fullCheck, headers, port) {
       once(server, 'exit').then(() => { throw new Error('Distribution server failed'); })
     ]);
     context = await browser.newContext();
+    await context.route(umamiScript, route => route.fulfill({
+      contentType: 'application/javascript',
+      body: 'window.umamiEvents = []; window.umami = { track: (...args) => window.umamiEvents.push(args) };'
+    }));
     const page = await context.newPage();
     const errors = [], missing = [], requests = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -71,6 +76,7 @@ async function verify(browser, mount, fullCheck, headers, port) {
     for (const relative of [...homePages, ...toolPages, ...(fullCheck ? ['404.html'] : [])]) {
       const response = await page.goto(`${base}${relative}`, { waitUntil: 'load' });
       assert.equal(response.status(), 200, relative);
+      assert.equal(await page.locator(`head script[src="${umamiScript}"]`).count(), Number(relative !== '404.html'), relative);
       const references = await page.locator('[src], [href]').evaluateAll(nodes => nodes.flatMap(node => {
         return ['src', 'href'].map(attr => node.getAttribute(attr)).filter(Boolean)
           .filter(value => !value.startsWith('#')).map(value => {
@@ -116,11 +122,14 @@ async function verify(browser, mount, fullCheck, headers, port) {
         assert.ok(toolLayout.scrollWidth <= toolLayout.innerWidth, `${relative} horizontal overflow`);
       }
     }
-    assert.equal(requests.some(url => /^https?:/.test(url) && !url.startsWith(origin)), false, 'Editor startup contacted an external service');
+    assert.equal(requests.some(url => /^https?:/.test(url) && !url.startsWith(origin) && url !== umamiScript), false, 'Editor startup contacted an unexpected external service');
 
     for (const lang of ['en', 'es']) {
       await page.goto(lang === 'en' ? base : `${base}es/`, { waitUntil: 'load' });
       await page.waitForFunction(() => typeof monacoLoaded !== 'undefined' && monacoLoaded);
+      await page.locator('[data-viewport="tablet"]').click();
+      assert.deepEqual(await page.evaluate(() => window.umamiEvents), [], 'Local interactions must stay out of analytics');
+      await page.locator('[data-viewport="desktop"]').click();
       // Exercise the workers built from upstream ESM in the published tree.
       if (lang === 'en') {
         const ready = await page.evaluate(async () => {

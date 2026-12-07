@@ -1,5 +1,5 @@
 // Switch editor mode (unified <-> split)
-async function switchEditorMode(newMode, migrate = true, { render = true } = {}) {
+async function switchEditorMode(newMode, migrate = true, { render = true, fromControl = false } = {}) {
   if (editorMode === newMode) return;
   if (!isRestoringHistory) window.cancelPendingRecovery?.();
   // Invalidate delayed work from the previous renderer before changing any
@@ -142,6 +142,7 @@ async function switchEditorMode(newMode, migrate = true, { render = true } = {})
       }
     }, 250);
   }
+  if (fromControl) trackEvent('switch_mode', { mode: newMode === 'unified' ? 'simple' : 'files' });
 }
 
 // Function to save fallback tab content in memory

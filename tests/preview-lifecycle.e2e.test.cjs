@@ -1041,7 +1041,9 @@ test('Archivos soporta recursos, carreras, 50 ciclos, móvil, recarga y página 
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.equal(await page.locator('#preview-iframe').count(), 1);
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL || ''), '');
-  await setAvailableEditorValue(page, '<!doctype html><h1 id="version">RELOAD-COHERENT</h1>');
+  // Recovery may have reopened Files and selected a different document.
+  await page.locator('#btn-mode-unified').click();
+  await page.evaluate(() => setEditorValue('<!doctype html><h1 id="version">RELOAD-COHERENT</h1>'));
   await page.getByRole('button', { name: 'Archivos', exact: true }).click();
   await waitForPreviewVersion(page, 'RELOAD-COHERENT');
   assert.equal(await countStoredPreviewSessions(page), 1);

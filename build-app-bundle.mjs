@@ -7,6 +7,7 @@ const manifest = JSON.parse(await readFile('package.json', 'utf8'));
 
 const sourceFiles = [
   'src/app/00-config-state.js',
+  'src/app/00-analytics.js',
   'src/app/01-history.js',
   'src/app/02-file-path-records.js',
   'src/app/preview-worker-transport.js',
