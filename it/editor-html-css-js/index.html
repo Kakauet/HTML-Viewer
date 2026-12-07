@@ -96,11 +96,17 @@
   <script defer src="../../lucide.min.js?v=8c04e0243520"></script>
   <!-- JSZip is loaded on demand by the import/export module. -->
   <script defer src="../../app.bundle.js?v=f4e75b476505"></script>
-  <script defer src="https://cloud.umami.is/script.js"
-    data-website-id="f6cdfa92-f540-4b83-8cee-a6972ae230e4"
-    data-domains="instantviewer.online"
-    data-exclude-search="true"
-    data-exclude-hash="true"></script>
+  <script>
+    if (location.hostname === 'instantviewer.online' && window === window.top) {
+      const analytics = document.createElement('script');
+      analytics.src = 'https://cloud.umami.is/script.js';
+      analytics.async = true;
+      analytics.dataset.websiteId = 'f6cdfa92-f540-4b83-8cee-a6972ae230e4';
+      analytics.dataset.excludeSearch = 'true';
+      analytics.dataset.excludeHash = 'true';
+      document.head.append(analytics);
+    }
+  </script>
 </head>
 <body class="has-tool-info">
   <a class="skip-link" href="#workspace-container">Vai all’editor</a>
